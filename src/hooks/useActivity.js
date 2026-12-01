@@ -1,22 +1,26 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { ACTIVITY_LOG_CONFIG, DEFAULT_ACTIVITY_FILTERS } from '../constants/activityEvents';
 import { activityService } from '../services/activity/activityService';
+import { useActivityStore } from '../stores/activityStore';
 
 /**
- * Reads the activity service and keeps the page's filter, paging and
- * selection state. All records come from the service; filtering and paging go
- * through its query API so a future ESP32 backend can serve them directly.
+ * Reads activity records from the Zustand mirror of `activityService` and
+ * keeps the page's selection state local. Filters and paging live in the store
+ * so they survive a screen remount; the query itself still goes through the
+ * service API, which is what a future ESP32 backend will replace.
  */
 export function useActivity() {
-  const { events, loaded, error } = useSyncExternalStore(
-    activityService.subscribe,
-    activityService.getSnapshot,
-    activityService.getSnapshot
-  );
+  const events = useActivityStore((state) => state.events);
+  const loaded = useActivityStore((state) => state.loaded);
+  const error = useActivityStore((state) => state.error);
+  const category = useActivityStore((state) => state.category);
+  const range = useActivityStore((state) => state.range);
+  const page = useActivityStore((state) => state.page);
+  const applyCategory = useActivityStore((state) => state.setCategory);
+  const applyRange = useActivityStore((state) => state.setRange);
+  const resetFilters = useActivityStore((state) => state.resetFilters);
+  const goToNextPage = useActivityStore((state) => state.loadMore);
 
-  const [category, setCategory] = useState(DEFAULT_ACTIVITY_FILTERS.category);
-  const [range, setRange] = useState(DEFAULT_ACTIVITY_FILTERS.range);
-  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState(null);
 
   const now = Date.now();
@@ -41,25 +45,24 @@ export function useActivity() {
     [events, selectedId]
   );
 
-  const changeCategory = useCallback((value) => {
-    setCategory(value);
-    setPage(1);
-  }, []);
+  const changeCategory = useCallback(
+    (value) => {
+      applyCategory(value);
+    },
+    [applyCategory]
+  );
 
-  const changeRange = useCallback((value) => {
-    setRange(value);
-    setPage(1);
-  }, []);
-
-  const resetFilters = useCallback(() => {
-    setCategory(DEFAULT_ACTIVITY_FILTERS.category);
-    setRange(DEFAULT_ACTIVITY_FILTERS.range);
-    setPage(1);
-  }, []);
+  const changeRange = useCallback(
+    (value) => {
+      applyRange(value);
+    },
+    [applyRange]
+  );
 
   const loadMore = useCallback(() => {
-    setPage((current) => (query.hasMore ? current + 1 : current));
-  }, [query.hasMore]);
+    if (!query.hasMore) return;
+    goToNextPage();
+  }, [query.hasMore, goToNextPage]);
 
   const selectEvent = useCallback((event) => setSelectedId(event.id), []);
   const clearSelection = useCallback(() => setSelectedId(null), []);

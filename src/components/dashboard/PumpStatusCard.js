@@ -2,6 +2,7 @@ import { View } from 'react-native';
 import { Badge, Button, Card, Separator, Text } from 'panelui-native';
 import { Play, Power, Square } from 'lucide-react-native';
 import { DEVICE_CONFIG, PUMP_STATE_LABELS, PUMP_STATES } from '../../constants/deviceConfig';
+import { useDeviceStore } from '../../stores/deviceStore';
 
 function stateVariant(state) {
   if (state === PUMP_STATES.RUNNING) return 'success';
@@ -21,14 +22,19 @@ function formatRuntime(seconds) {
   return `${secs}s`;
 }
 
-export function PumpStatusCard({
-  pumpState,
-  pumpRunning,
-  runtimeSeconds,
-  canStart,
-  onStart,
-  onStop,
-}) {
+/**
+ * Pump readout and the single Start/Stop toggle.
+ * Subscribes only to pump fields; tank ticks below the card do not touch it
+ * unless the pump is running and its runtime changes.
+ */
+export function PumpStatusCard() {
+  const pumpState = useDeviceStore((state) => state.pumpState);
+  const pumpRunning = useDeviceStore((state) => state.pumpRunning);
+  const runtimeSeconds = useDeviceStore((state) => state.runtimeSeconds);
+  const canStart = useDeviceStore((state) => state.canStart);
+  const startPump = useDeviceStore((state) => state.startPump);
+  const stopPump = useDeviceStore((state) => state.stopPump);
+
   const rating = DEVICE_CONFIG.pump;
   const startDisabledReason = !canStart
     ? pumpState === PUMP_STATES.TANK_FULL
@@ -90,7 +96,7 @@ export function PumpStatusCard({
         <Button
           className="w-full"
           variant={pumpRunning ? 'outline' : undefined}
-          onPress={pumpRunning ? onStop : onStart}
+          onPress={pumpRunning ? stopPump : startPump}
           disabled={!pumpRunning && !canStart}
           startContent={
             pumpRunning ? <Square size={16} /> : <Play size={16} color="white" />

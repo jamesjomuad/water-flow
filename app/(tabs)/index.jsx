@@ -4,17 +4,10 @@ import { Badge, Text } from 'panelui-native';
 import { Droplets, FlaskConical } from 'lucide-react-native';
 import { TankCard } from '../../src/components/dashboard/TankCard';
 import { PumpStatusCard } from '../../src/components/dashboard/PumpStatusCard';
-import { SystemHealthCard } from '../../src/components/dashboard/SystemHealthCard';
 import { SimulationControls } from '../../src/components/dashboard/SimulationControls';
-import { useDeviceStatus } from '../../src/hooks/useDeviceStatus';
-import { DEVICE_CONFIG } from '../../src/constants/deviceConfig';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
-  const device = useDeviceStatus();
-  const config = DEVICE_CONFIG;
-  const lowWater = config.simulation.lowWaterThresholdPercent;
-  const stopLevel = config.elevatedTank.autoStopPercent;
 
   return (
     <ScrollView
@@ -40,7 +33,7 @@ export default function HomeScreen() {
                 Dashboard
               </Text>
               <Text size="sm" muted>
-                Monitor tanks, pump, and automation.
+                Monitor tanks and control the pump.
               </Text>
             </View>
           </View>
@@ -61,56 +54,13 @@ export default function HomeScreen() {
       </View>
 
       <View className="gap-4">
-        <TankCard
-          title={config.elevatedTank.label}
-          capacityLiters={config.elevatedTank.capacityLiters}
-          levelPercent={device.elevatedLevel}
-          floatState={device.elevatedFloat}
-          thresholdPercent={stopLevel}
-          variant="elevated"
-        />
-        <TankCard
-          title={config.groundTank.label}
-          capacityLiters={config.groundTank.capacityLiters}
-          levelPercent={device.groundLevel}
-          floatState={device.groundFloat}
-          lowWaterThresholdPercent={lowWater}
-          variant="ground"
-        />
+        <TankCard variant="elevated" />
+        <TankCard variant="ground" />
       </View>
 
-      <PumpStatusCard
-        pumpState={device.pumpState}
-        pumpRunning={device.pumpRunning}
-        runtimeSeconds={device.runtimeSeconds}
-        canStart={device.canStart}
-        onStart={device.startPump}
-        onStop={device.stopPump}
-      />
+      <PumpStatusCard />
 
-      <SystemHealthCard
-        groundLevel={device.groundLevel}
-        elevatedLevel={device.elevatedLevel}
-        groundFloat={device.groundFloat}
-        elevatedFloat={device.elevatedFloat}
-        pumpState={device.pumpState}
-        connectionStatus={device.connectionStatus}
-        lowWaterThreshold={lowWater}
-        autoStopPercent={stopLevel}
-      />
-
-      <SimulationControls
-        groundLevel={device.groundLevel}
-        elevatedLevel={device.elevatedLevel}
-        pumpRunning={device.pumpRunning}
-        safetyLockout={device.safetyLockout}
-        onGroundChange={device.adjustGroundLevel}
-        onElevatedChange={device.adjustElevatedLevel}
-        onStart={device.startPump}
-        onStop={device.stopPump}
-        onReset={device.resetSimulation}
-        onSafetyLockoutChange={device.setSafetyLockout}
-      />
+      <SimulationControls />
     </ScrollView>
   );
 }

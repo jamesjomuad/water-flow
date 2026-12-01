@@ -1,6 +1,8 @@
 import { View } from 'react-native';
 import { Badge, Card, Meter, Text } from 'panelui-native';
 import { Droplets } from 'lucide-react-native';
+import { DEVICE_CONFIG } from '../../constants/deviceConfig';
+import { useTankStore } from '../../stores/tankStore';
 import { TankVisualization } from './TankVisualization';
 
 function formatLiters(percent, capacity) {
@@ -22,15 +24,23 @@ function floatVariant(state) {
   return 'secondary';
 }
 
-export function TankCard({
-  title,
-  capacityLiters,
-  levelPercent,
-  floatState,
-  thresholdPercent,
-  lowWaterThresholdPercent,
-  variant,
-}) {
+/**
+ * One tank card, subscribed only to the readings it shows.
+ * `variant="elevated"` renders the top tank, `variant="ground"` the bottom one.
+ */
+export function TankCard({ variant }) {
+  const elevated = variant === 'elevated';
+  const levelPercent = useTankStore((state) => (elevated ? state.elevatedLevel : state.groundLevel));
+  const floatState = useTankStore((state) => (elevated ? state.elevatedFloat : state.groundFloat));
+
+  const tank = elevated ? DEVICE_CONFIG.elevatedTank : DEVICE_CONFIG.groundTank;
+  const title = tank.label;
+  const capacityLiters = tank.capacityLiters;
+  const thresholdPercent = elevated ? DEVICE_CONFIG.elevatedTank.autoStopPercent : undefined;
+  const lowWaterThresholdPercent = elevated
+    ? undefined
+    : DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
+
   const liters = formatLiters(levelPercent, capacityLiters);
   const meterColor =
     typeof thresholdPercent === 'number' && levelPercent >= thresholdPercent

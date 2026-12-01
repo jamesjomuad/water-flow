@@ -1,7 +1,9 @@
 import { View } from 'react-native';
 import { Badge, Card, Item, Separator, Text } from 'panelui-native';
 import { Activity, ShieldCheck, Wifi, WifiOff } from 'lucide-react-native';
-import { PUMP_STATES } from '../../constants/deviceConfig';
+import { DEVICE_CONFIG, PUMP_STATES } from '../../constants/deviceConfig';
+import { useDeviceStore } from '../../stores/deviceStore';
+import { useTankStore } from '../../stores/tankStore';
 
 function statusBadge(ok, okLabel = 'OK', badLabel = 'Issue', badVariant = 'warning') {
   return <Badge variant={ok ? 'success' : badVariant}>{ok ? okLabel : badLabel}</Badge>;
@@ -15,16 +17,17 @@ function floatText(state) {
   return 'Unknown';
 }
 
-export function SystemHealthCard({
-  groundLevel,
-  elevatedLevel,
-  groundFloat,
-  elevatedFloat,
-  pumpState,
-  connectionStatus,
-  lowWaterThreshold,
-  autoStopPercent,
-}) {
+export function SystemHealthCard() {
+  const groundLevel = useTankStore((state) => state.groundLevel);
+  const elevatedLevel = useTankStore((state) => state.elevatedLevel);
+  const groundFloat = useTankStore((state) => state.groundFloat);
+  const elevatedFloat = useTankStore((state) => state.elevatedFloat);
+  const pumpState = useDeviceStore((state) => state.pumpState);
+  const connectionStatus = useDeviceStore((state) => state.connectionStatus);
+
+  const lowWaterThreshold = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
+  const autoStopPercent = DEVICE_CONFIG.elevatedTank.autoStopPercent;
+
   const groundOk = groundLevel > lowWaterThreshold;
   const elevatedOk = elevatedLevel < autoStopPercent;
   const protectionOk =

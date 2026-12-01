@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Item, PANEL_THEMES, Switch, Text, useThemeMode } from 'panelui-native';
+import { SystemHealthCard } from '../../src/components/dashboard/SystemHealthCard';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -74,6 +75,14 @@ export default function SettingsScreen() {
             </Item.Actions>
           </Item>
         </Card>
+      </View>
+
+      <View className="gap-3">
+        <Text size="sm" weight="medium" muted className="uppercase tracking-wider">
+          System
+        </Text>
+
+        <SystemHealthCard />
       </View>
 
     </ScrollView>

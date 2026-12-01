@@ -9,6 +9,7 @@ import * as SystemUI from 'expo-system-ui';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useCSSVariable } from 'uniwind';
 import { PanelUIProvider, useThemeMode } from 'panelui-native';
+import { startStoreBridge } from '../src/services/storeBridge';
 
 /**
  * React Navigation paints its own theme background over every screen and
@@ -67,6 +68,12 @@ function ThemedNavigation() {
 }
 
 export default function RootLayout() {
+  // One subscription for the whole session; screens read Zustand selectors
+  // instead of subscribing to the services themselves.
+  useEffect(() => {
+    startStoreBridge();
+  }, []);
+
   return (
     <SafeAreaProvider>
       {/* Owns the portal host that dialogs, sheets, menus and toasts render
