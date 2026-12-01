@@ -4,7 +4,6 @@ import { Badge, Text } from 'panelui-native';
 import { Droplets, FlaskConical } from 'lucide-react-native';
 import { TankCard } from '../../src/components/dashboard/TankCard';
 import { PumpStatusCard } from '../../src/components/dashboard/PumpStatusCard';
-import { AutomationCard } from '../../src/components/dashboard/AutomationCard';
 import { SystemHealthCard } from '../../src/components/dashboard/SystemHealthCard';
 import { SimulationControls } from '../../src/components/dashboard/SimulationControls';
 import { useDeviceStatus } from '../../src/hooks/useDeviceStatus';
@@ -83,19 +82,10 @@ export default function HomeScreen() {
       <PumpStatusCard
         pumpState={device.pumpState}
         pumpRunning={device.pumpRunning}
-        mode={device.mode}
         runtimeSeconds={device.runtimeSeconds}
         canStart={device.canStart}
         onStart={device.startPump}
         onStop={device.stopPump}
-      />
-
-      <AutomationCard
-        automationEnabled={device.automationEnabled}
-        mode={device.mode}
-        nextSchedule={device.nextSchedule}
-        onAutomationChange={device.setAutomationEnabled}
-        onModeChange={device.setMode}
       />
 
       <SystemHealthCard

@@ -1,4 +1,6 @@
+import { ACTIVITY_LOG_CONFIG } from '../../constants/activityEvents';
 import { DEVICE_CONFIG, PUMP_STATES } from '../../constants/deviceConfig';
+import { activityService } from '../activity/activityService';
 
 const config = DEVICE_CONFIG.simulation;
 const elevatedStop = DEVICE_CONFIG.elevatedTank.autoStopPercent;
@@ -44,9 +46,6 @@ function derivePumpState(nextState) {
   if (nextState.pumpRunning) return PUMP_STATES.RUNNING;
   if (nextState.elevatedLevel >= elevatedStop) return PUMP_STATES.TANK_FULL;
   if (nextState.groundLevel <= lowWaterThreshold) return PUMP_STATES.LOW_WATER_PROTECTION;
-  if (nextState.mode === 'automatic' && nextState.automationEnabled) {
-    return PUMP_STATES.WAITING_FOR_SCHEDULE;
-  }
   return PUMP_STATES.STOPPED;
 }
 
@@ -79,25 +78,128 @@ function createInitialState() {
     groundLevel: config.initialGroundLevel,
     elevatedLevel: config.initialElevatedLevel,
     pumpRunning: config.initialPumpRunning,
-    mode: config.initialMode,
-    automationEnabled: true,
-    operatorHold: false,
     connectionStatus: 'simulation',
     safetyLockout: false,
     runtimeSeconds: 0,
-    nextSchedule: {
-      label: 'Morning transfer',
-      time: '06:30 AM',
-      enabled: true,
-    },
   });
 }
 
 function snapshot() {
+  return { ...state };
+}
+
+/** Device state captured with every recorded event. */
+function deviceMetadata(extra = {}) {
   return {
-    ...state,
-    nextSchedule: state.nextSchedule ? { ...state.nextSchedule } : null,
+    groundTankLevel: state.groundLevel,
+    elevatedTankLevel: state.elevatedLevel,
+    pumpStatus: state.pumpRunning ? 'running' : 'stopped',
+    ...extra,
   };
+}
+
+function logActivity(type, { title, description, reason = null, metadata } = {}) {
+  activityService.addEvent({
+    type,
+    title,
+    description,
+    reason,
+    metadata: deviceMetadata(metadata),
+  });
+}
+
+function describeStop(reason) {
+  if (reason === 'target_reached') {
+    return `Elevated tank reached ${elevatedStop}% capacity.`;
+  }
+  if (reason === 'low_water_protection') {
+    return `Ground tank reached the ${lowWaterThreshold}% low-water threshold.`;
+  }
+  if (reason === 'safety_lockout') {
+    return 'Safety lockout stopped the transfer.';
+  }
+  if (reason === 'manual_stop') {
+    return 'Pump stopped manually from the app.';
+  }
+  return 'Water transfer stopped.';
+}
+
+function getStopReason(prev, next) {
+  if (next.safetyLockout && !prev.safetyLockout) return 'safety_lockout';
+  if (prev.elevatedLevel < elevatedStop && next.elevatedLevel >= elevatedStop) {
+    return 'target_reached';
+  }
+  if (prev.groundLevel > lowWaterThreshold && next.groundLevel <= lowWaterThreshold) {
+    return 'low_water_protection';
+  }
+  return 'manual_stop';
+}
+
+/**
+ * Records only meaningful transitions. Logging twice for the same transition
+ * cannot happen here because every caller drives a distinct state change, and
+ * the threshold checks compare the previous state with the next one.
+ */
+function logTransitions(prev, next) {
+  if (prev.elevatedLevel < elevatedStop && next.elevatedLevel >= elevatedStop) {
+    logActivity('elevated_tank_target_reached', {
+      description: `Elevated tank reached ${elevatedStop}% capacity.`,
+      reason: 'target_reached',
+    });
+  }
+
+  if (prev.groundLevel > lowWaterThreshold && next.groundLevel <= lowWaterThreshold) {
+    logActivity('ground_tank_low', {
+      title: `Ground tank at ${lowWaterThreshold}%`,
+      description: `Ground tank reached the configured ${lowWaterThreshold}% low-water threshold.`,
+      reason: 'low_water_threshold',
+    });
+    logActivity('low_water_protection_activated', {
+      description: 'Low-water protection stopped the pump to protect it from running dry.',
+      reason: 'low_water_threshold',
+    });
+  }
+
+  if (!prev.safetyLockout && next.safetyLockout) {
+    logActivity('safety_lockout_activated', {
+      description: 'Safety lockout is active. Pump control is blocked until it is cleared.',
+      reason: 'lockout_engaged',
+    });
+  }
+
+  for (const milestone of ACTIVITY_LOG_CONFIG.milestoneLevels) {
+    if (prev.elevatedLevel < milestone && next.elevatedLevel >= milestone) {
+      logActivity('elevated_tank_level_milestone', {
+        title: `Elevated tank reached ${milestone}%`,
+        description: `Elevated tank level passed ${milestone}%.`,
+        reason: 'milestone_reached',
+        metadata: { milestone },
+      });
+    }
+    if (prev.groundLevel > milestone && next.groundLevel <= milestone) {
+      logActivity('ground_tank_level_milestone', {
+        title: `Ground tank reached ${milestone}%`,
+        description: `Ground tank level dropped to ${milestone}%.`,
+        reason: 'milestone_reached',
+        metadata: { milestone },
+      });
+    }
+  }
+
+  if (!prev.pumpRunning && next.pumpRunning) {
+    logActivity('pump_manually_started', {
+      description: 'Pump started manually from the app. Safety conditions were checked first.',
+      reason: 'manual_start',
+    });
+  }
+
+  if (prev.pumpRunning && !next.pumpRunning) {
+    const reason = getStopReason(prev, next);
+    logActivity(reason === 'manual_stop' ? 'pump_manually_stopped' : 'pump_stopped', {
+      description: describeStop(reason),
+      reason,
+    });
+  }
 }
 
 function emit() {
@@ -117,28 +219,11 @@ function ensureInterval() {
   intervalId = setInterval(tick, config.tickMs);
 }
 
-function shouldAutoStart(nextState) {
-  return (
-    nextState.mode === 'automatic' &&
-    nextState.automationEnabled &&
-    !nextState.operatorHold &&
-    !nextState.pumpRunning &&
-    !nextState.safetyLockout &&
-    nextState.elevatedLevel < elevatedStop &&
-    nextState.groundLevel > lowWaterThreshold &&
-    nextState.connectionStatus === 'simulation'
-  );
-}
-
 function setState(patch) {
-  const prevRunning = state.pumpRunning;
-  let next = withDerived({ ...state, ...patch });
+  const prev = state;
+  const prevRunning = prev.pumpRunning;
 
-  if (shouldAutoStart(next)) {
-    next = withDerived({ ...next, pumpRunning: true });
-  }
-
-  state = next;
+  state = withDerived({ ...state, ...patch });
 
   if (state.pumpRunning && !prevRunning) {
     tickStartedAt = Date.now();
@@ -148,6 +233,7 @@ function setState(patch) {
     tickStartedAt = null;
     stopInterval();
   }
+  logTransitions(prev, state);
   emit();
 }
 
@@ -157,6 +243,7 @@ function tick() {
     return;
   }
 
+  const prev = state;
   const nextGround = state.groundLevel - config.transferPercentPerTick;
   const nextElevated = state.elevatedLevel + config.transferPercentPerTick;
   const nextRuntime = state.runtimeSeconds + Math.round(config.tickMs / 1000);
@@ -181,6 +268,7 @@ function tick() {
     tickStartedAt = null;
     stopInterval();
   }
+  logTransitions(prev, state);
   emit();
 }
 
@@ -214,22 +302,13 @@ export const mockDeviceService = {
       emit();
       return { ok: false, reason: 'safety' };
     }
-    setState({ pumpRunning: true, safetyLockout: false, operatorHold: false });
+    setState({ pumpRunning: true, safetyLockout: false });
     return { ok: true };
   },
 
   stopPump() {
-    setState({ pumpRunning: false, operatorHold: true });
+    setState({ pumpRunning: false });
     return { ok: true };
-  },
-
-  setMode(mode) {
-    if (mode !== 'automatic' && mode !== 'manual') return;
-    setState({ mode, operatorHold: false });
-  },
-
-  setAutomationEnabled(enabled) {
-    setState({ automationEnabled: Boolean(enabled), operatorHold: false });
   },
 
   adjustGroundLevel(level) {
@@ -242,6 +321,7 @@ export const mockDeviceService = {
 
   setSafetyLockout(active) {
     const nextLockout = Boolean(active);
+    if (nextLockout === state.safetyLockout) return;
     setState({
       safetyLockout: nextLockout,
       pumpRunning: nextLockout ? false : state.pumpRunning,
@@ -252,9 +332,26 @@ export const mockDeviceService = {
     stopInterval();
     tickStartedAt = null;
     state = createInitialState();
+    logActivity('simulation_reset', {
+      description: 'Simulated tank levels and pump status returned to their starting values.',
+      reason: 'simulation_reset',
+    });
     emit();
   },
 };
+
+/**
+ * Logged once per app launch so the history starts with the session it belongs
+ * to. `globalThis` keeps Metro's fast refresh from writing it again on every
+ * module reload during development.
+ */
+if (!globalThis.__waterflowSimulationStarted) {
+  globalThis.__waterflowSimulationStarted = true;
+  logActivity('simulation_started', {
+    description: 'Simulation mode started. No physical hardware is connected.',
+    reason: 'app_start',
+  });
+}
 
 export function getCanStartPump(currentState = state) {
   return canStart(currentState);

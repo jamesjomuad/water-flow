@@ -139,6 +139,14 @@ Use consistent visual treatment for:
 
 Use semantic colors and appropriate icons rather than relying on color alone.
 
+### Physical layout convention
+
+The elevated tank is the **top** tank and the ground tank is the **bottom** tank. Mirror the real installation in the UI:
+
+- Always show the elevated tank above the ground tank.
+- Apply the same order to cards, sliders, list rows, summaries, and combined readouts.
+- Keep each tank's own labels, thresholds, and semantics when reordering.
+
 ---
 
 ## 5. Application Architecture

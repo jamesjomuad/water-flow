@@ -1,3 +1,7 @@
+/**
+ * Automation/schedule card, kept for the future scheduling release.
+ * Nothing imports it while pump control is manual only.
+ */
 import { View } from 'react-native';
 import { Badge, Card, Item, Separator, Switch, Text } from 'panelui-native';
 import { CalendarClock, Clock } from 'lucide-react-native';

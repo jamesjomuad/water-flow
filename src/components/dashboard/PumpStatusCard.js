@@ -5,7 +5,6 @@ import { DEVICE_CONFIG, PUMP_STATE_LABELS, PUMP_STATES } from '../../constants/d
 
 function stateVariant(state) {
   if (state === PUMP_STATES.RUNNING) return 'success';
-  if (state === PUMP_STATES.WAITING_FOR_SCHEDULE) return 'info';
   if (state === PUMP_STATES.TANK_FULL) return 'warning';
   if (state === PUMP_STATES.LOW_WATER_PROTECTION || state === PUMP_STATES.SAFETY_LOCKOUT) {
     return 'destructive';
@@ -25,7 +24,6 @@ function formatRuntime(seconds) {
 export function PumpStatusCard({
   pumpState,
   pumpRunning,
-  mode,
   runtimeSeconds,
   canStart,
   onStart,
@@ -63,7 +61,6 @@ export function PumpStatusCard({
           <Badge variant={pumpRunning ? 'success' : 'secondary'}>
             {pumpRunning ? 'Running' : 'Stopped'}
           </Badge>
-          <Badge variant="outline">{mode === 'automatic' ? 'Automatic' : 'Manual'}</Badge>
           <Badge variant="outline">
             {rating.voltage} · {rating.powerWatts}W · {rating.currentAmps}A
           </Badge>
@@ -90,34 +87,27 @@ export function PumpStatusCard({
           </View>
         </View>
 
-        <View className="flex-row gap-2">
-          <Button
-            className="flex-1"
-            onPress={onStart}
-            disabled={!canStart || pumpRunning}
-            startContent={<Play size={16} color="white" />}
-          >
-            Start
-          </Button>
-          <Button
-            className="flex-1"
-            variant="outline"
-            onPress={onStop}
-            startContent={<Square size={16} />}
-          >
-            Stop
-          </Button>
-        </View>
+        <Button
+          className="w-full"
+          variant={pumpRunning ? 'outline' : undefined}
+          onPress={pumpRunning ? onStop : onStart}
+          disabled={!pumpRunning && !canStart}
+          startContent={
+            pumpRunning ? <Square size={16} /> : <Play size={16} color="white" />
+          }
+        >
+          {pumpRunning ? 'Stop' : 'Start'}
+        </Button>
 
-        {startDisabledReason ? (
-          <Text size="xs" muted>
-            Start disabled: {startDisabledReason}
-          </Text>
-        ) : (
+        {pumpRunning ? (
           <Text size="xs" muted>
             Stop is always available in simulation.
           </Text>
-        )}
+        ) : startDisabledReason ? (
+          <Text size="xs" muted>
+            Start disabled: {startDisabledReason}
+          </Text>
+        ) : null}
       </Card.Content>
     </Card>
   );

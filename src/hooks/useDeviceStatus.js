@@ -19,11 +19,6 @@ export function useDeviceStatus() {
     (value) => mockDeviceService.adjustElevatedLevel(value),
     []
   );
-  const setMode = useCallback((mode) => mockDeviceService.setMode(mode), []);
-  const setAutomationEnabled = useCallback(
-    (enabled) => mockDeviceService.setAutomationEnabled(enabled),
-    []
-  );
   const setSafetyLockout = useCallback(
     (active) => mockDeviceService.setSafetyLockout(active),
     []
@@ -45,8 +40,6 @@ export function useDeviceStatus() {
     resetSimulation,
     adjustGroundLevel,
     adjustElevatedLevel,
-    setMode,
-    setAutomationEnabled,
     setSafetyLockout,
   };
 }

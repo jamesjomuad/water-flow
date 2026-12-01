@@ -52,16 +52,6 @@ export function SystemHealthCard({
       <Card.Content className="p-0">
         <Item>
           <Item.Content>
-            <Item.Title>Ground tank availability</Item.Title>
-            <Item.Description>
-              {groundOk ? 'Above low-water threshold' : `At/below ${lowWaterThreshold}% threshold`}
-            </Item.Description>
-          </Item.Content>
-          <Item.Actions>{statusBadge(groundOk, 'Available', 'Low')}</Item.Actions>
-        </Item>
-        <Separator />
-        <Item>
-          <Item.Content>
             <Item.Title>Elevated tank level</Item.Title>
             <Item.Description>
               {elevatedOk ? `Below ${autoStopPercent}% stop level` : `At ${autoStopPercent}% stop level`}
@@ -74,9 +64,19 @@ export function SystemHealthCard({
         <Separator />
         <Item>
           <Item.Content>
+            <Item.Title>Ground tank availability</Item.Title>
+            <Item.Description>
+              {groundOk ? 'Above low-water threshold' : `At/below ${lowWaterThreshold}% threshold`}
+            </Item.Description>
+          </Item.Content>
+          <Item.Actions>{statusBadge(groundOk, 'Available', 'Low')}</Item.Actions>
+        </Item>
+        <Separator />
+        <Item>
+          <Item.Content>
             <Item.Title>Float-switch simulation</Item.Title>
             <Item.Description>
-              Ground: {floatText(groundFloat)} · Elevated: {floatText(elevatedFloat)}
+              Elevated: {floatText(elevatedFloat)} · Ground: {floatText(groundFloat)}
             </Item.Description>
           </Item.Content>
           <Item.Actions>

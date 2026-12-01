@@ -36,21 +36,6 @@ export function SimulationControls({
       </Card.Header>
       <Card.Content className="gap-4">
         <Slider
-          label="Ground tank level"
-          showValue
-          formatValue={(v) => `${Math.round(v)}%`}
-          value={groundLevel}
-          onValueChange={onGroundChange}
-          min={0}
-          max={100}
-          step={1}
-          color={groundLevel <= lowWater ? 'warning' : 'info'}
-        />
-        <Text size="xs" muted>
-          Low-water protection triggers at {lowWater}%.
-        </Text>
-
-        <Slider
           label="Elevated tank level"
           showValue
           formatValue={(v) => `${Math.round(v)}%`}
@@ -63,6 +48,21 @@ export function SimulationControls({
         />
         <Text size="xs" muted>
           Auto-stop triggers at {stopLevel}%.
+        </Text>
+
+        <Slider
+          label="Ground tank level"
+          showValue
+          formatValue={(v) => `${Math.round(v)}%`}
+          value={groundLevel}
+          onValueChange={onGroundChange}
+          min={0}
+          max={100}
+          step={1}
+          color={groundLevel <= lowWater ? 'warning' : 'info'}
+        />
+        <Text size="xs" muted>
+          Low-water protection triggers at {lowWater}%.
         </Text>
 
         <Separator />
