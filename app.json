@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "WaterFlow",
+    "slug": "waterflow",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "waterflow",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
