@@ -1,35 +1,48 @@
 import { View } from 'react-native';
-import { Kpi } from 'panelui-native';
+import { Badge, Card, Kpi, Text } from 'panelui-native';
 
-function SummaryKpi({ title, value }) {
+function SummaryMetric({ title, value, tone }) {
   return (
-    <View className="min-w-[45%] flex-1">
-      <Kpi>
-        <Kpi.Header>
-          <Kpi.Title>{title}</Kpi.Title>
-        </Kpi.Header>
-        <Kpi.Content>
-          <Kpi.Value>{String(value)}</Kpi.Value>
-        </Kpi.Content>
-      </Kpi>
-    </View>
+    <Kpi surface={false}>
+      <Kpi.Header>
+        <Kpi.Title className="text-xs">{title}</Kpi.Title>
+      </Kpi.Header>
+      <Kpi.Content>
+        <Kpi.Value className={tone}>{value}</Kpi.Value>
+      </Kpi.Content>
+    </Kpi>
   );
 }
 
-/** Today's totals, calculated from the stored records. */
 export function ActivitySummary({ summary }) {
-  const alerts = summary.warningsToday + summary.errorsToday;
+  const alerts = (summary?.warningsToday || 0) + (summary?.errorsToday || 0);
 
   return (
-    <View className="gap-3">
-      <View className="flex-row gap-3">
-        <SummaryKpi title="Events today" value={summary.totalToday} />
-        <SummaryKpi title="Pump starts" value={summary.pumpStartsToday} />
-      </View>
-      <View className="flex-row gap-3">
-        <SummaryKpi title="Pump stops" value={summary.pumpStopsToday} />
-        <SummaryKpi title="Warnings & errors" value={alerts} />
-      </View>
-    </View>
+    <Card>
+      <Card.Header className="flex-row items-center justify-between gap-3 px-5 pb-3 pt-5">
+        <View className="flex-1">
+          <Card.Title>Today</Card.Title>
+          <Card.Description>Simulated activity at a glance</Card.Description>
+        </View>
+        <Badge variant="outline" size="sm">
+          Simulated
+        </Badge>
+      </Card.Header>
+      <Card.Content className="px-4 pb-4 pt-0">
+        <Kpi.Group orientation="horizontal">
+          <SummaryMetric title="Events" value={summary?.totalToday || 0} />
+          <SummaryMetric title="Starts" value={summary?.pumpStartsToday || 0} />
+          <SummaryMetric title="Stops" value={summary?.pumpStopsToday || 0} />
+          <SummaryMetric
+            title="Alerts"
+            value={alerts}
+            tone={alerts > 0 ? 'text-destructive' : undefined}
+          />
+        </Kpi.Group>
+        <Text size="xs" muted className="pt-3">
+          Warnings and errors are counted together as alerts.
+        </Text>
+      </Card.Content>
+    </Card>
   );
 }

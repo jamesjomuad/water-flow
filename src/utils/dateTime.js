@@ -64,6 +64,24 @@ export function formatDateTime(value) {
   return `${formatShortDate(date)}, ${date.getFullYear()} · ${formatTime(date)}`;
 }
 
+/** Compact age for previews, e.g. `Just now`, `5m ago`, `2h ago`. */
+export function formatRelativeTime(value, now = Date.now()) {
+  const date = toDate(value);
+  if (!date) return '';
+
+  const diff = Math.max(0, now - date.getTime());
+  const minute = 60 * 1000;
+  const hour = 60 * minute;
+  const day = 24 * hour;
+
+  if (diff < minute) return 'Just now';
+  if (diff < hour) return `${Math.floor(diff / minute)}m ago`;
+  if (diff < day) return `${Math.floor(diff / hour)}h ago`;
+  if (diff < 7 * day) return `${Math.floor(diff / day)}d ago`;
+
+  return formatShortDate(date);
+}
+
 /** Day heading relative to today, e.g. `Today`, `Yesterday`, `Mon, Dec 1`. */
 export function formatDayHeading(dayKey, now = new Date()) {
   if (dayKey === toDayKey(now)) return 'Today';

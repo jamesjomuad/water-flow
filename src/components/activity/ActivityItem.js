@@ -1,3 +1,5 @@
+import { memo, useCallback } from 'react';
+import { useCSSVariable } from 'uniwind';
 import { Badge, Item, Text } from 'panelui-native';
 import {
   AlertCircle,
@@ -13,14 +15,21 @@ import {
   ShieldAlert,
   Square,
 } from 'lucide-react-native';
-import { ACTIVITY_SEVERITY_LABELS } from '../../constants/activityEvents';
-import { formatTime } from '../../utils/dateTime';
+import {
+  ACTIVITY_CATEGORY_LABELS,
+  ACTIVITY_SEVERITY_LABELS,
+} from '../../constants/activityEvents';
+import { formatRelativeTime, formatTime } from '../../utils/dateTime';
 
 const SEVERITY_STYLES = {
-  success: { tile: 'bg-success-subtle', badge: 'success', color: '#22c55e' },
-  info: { tile: 'bg-info-subtle', badge: 'info', color: '#0ea5e9' },
-  warning: { tile: 'bg-warning-subtle', badge: 'warning', color: '#f59e0b' },
-  error: { tile: 'bg-destructive-subtle', badge: 'destructive', color: '#ef4444' },
+  success: { tile: 'bg-success-subtle', badge: 'success', token: '--color-success' },
+  info: { tile: 'bg-info-subtle', badge: 'info', token: '--color-info' },
+  warning: { tile: 'bg-warning-subtle', badge: 'warning', token: '--color-warning' },
+  error: {
+    tile: 'bg-destructive-subtle',
+    badge: 'destructive',
+    token: '--color-destructive',
+  },
 };
 
 function EventIcon({ type }) {
@@ -40,32 +49,50 @@ function EventIcon({ type }) {
 }
 
 /** One compact history row. Tapping it opens the full record. */
-export function ActivityItem({ event, onPress }) {
+function ActivityItemComponent({ event, onPress, variant = 'default' }) {
   const style = SEVERITY_STYLES[event.severity] || SEVERITY_STYLES.info;
   const Icon = EventIcon({ type: event.type });
+  const iconColor = useCSSVariable(style.token);
+  const isPreview = variant === 'preview';
+  const timeLabel = isPreview
+    ? formatRelativeTime(event.timestamp)
+    : formatTime(event.timestamp);
+  const categoryLabel =
+    ACTIVITY_CATEGORY_LABELS[event.category] || event.category;
+  const showSeverity = event.severity === 'warning' || event.severity === 'error';
+
+  const handlePress = useCallback(() => {
+    onPress?.(event);
+  }, [event, onPress]);
 
   return (
     <Item
       size="sm"
-      onPress={onPress}
-      accessibilityLabel={`${event.title}, ${formatTime(event.timestamp)}`}
-      accessibilityHint="Opens the event details"
+      onPress={handlePress}
+      accessibilityLabel={`${event.title}, ${categoryLabel}, ${timeLabel}`}
+      accessibilityHint={isPreview ? 'Opens the activity page' : 'Opens the event details'}
     >
       <Item.Media variant="icon" size="sm" className={style.tile}>
-        <Icon size={16} color={style.color} />
+        <Icon size={16} color={iconColor} />
       </Item.Media>
       <Item.Content>
         <Item.Title>{event.title}</Item.Title>
-        <Item.Description numberOfLines={2}>{event.description}</Item.Description>
-      </Item.Content>
-      <Item.Actions className="items-end gap-1">
-        <Text size="xs" muted>
-          {formatTime(event.timestamp)}
+        <Item.Description numberOfLines={isPreview ? 1 : 2}>
+          {event.description}
+        </Item.Description>
+        <Text size="xs" muted className="pt-0.5">
+          {categoryLabel} · {timeLabel}
         </Text>
-        <Badge size="sm" variant={style.badge}>
-          {ACTIVITY_SEVERITY_LABELS[event.severity] || event.severity}
-        </Badge>
-      </Item.Actions>
+      </Item.Content>
+      {showSeverity ? (
+        <Item.Actions>
+          <Badge size="sm" variant={style.badge}>
+            {ACTIVITY_SEVERITY_LABELS[event.severity] || event.severity}
+          </Badge>
+        </Item.Actions>
+      ) : null}
     </Item>
   );
 }
+
+export const ActivityItem = memo(ActivityItemComponent);

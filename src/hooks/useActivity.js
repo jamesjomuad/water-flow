@@ -23,7 +23,10 @@ export function useActivity() {
 
   const [selectedId, setSelectedId] = useState(null);
 
-  const now = Date.now();
+  // A stable clock for this query. Reading Date.now() on every render made
+  // both memos below recompute on every unrelated re-render; anchoring it to
+  // the data and filters keeps the cost tied to actual changes.
+  const now = useMemo(() => Date.now(), [events, category, range, page]);
   const pageSize = ACTIVITY_LOG_CONFIG.pageSize;
 
   const query = useMemo(

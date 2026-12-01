@@ -1,34 +1,39 @@
-import { View } from 'react-native';
-import { Button, Card, Chip, Text } from 'panelui-native';
+import { ScrollView, View } from 'react-native';
+import { Button, Chip, Text } from 'panelui-native';
 import {
   ACTIVITY_CATEGORY_FILTERS,
   ACTIVITY_DATE_RANGES,
-  DEFAULT_ACTIVITY_FILTERS,
 } from '../../constants/activityEvents';
 
-function FilterRow({ label, options, value, onChange }) {
+function FilterRow({ label, options, value, onChange, accessibilityLabel }) {
   return (
-    <View className="gap-2">
-      <Text size="xs" weight="medium" muted className="uppercase tracking-wider">
+    <View className="gap-1.5">
+      <Text size="xs" muted className="uppercase tracking-wider">
         {label}
       </Text>
-      <View className="flex-row flex-wrap gap-2">
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityLabel={accessibilityLabel}
+        contentContainerStyle={{ gap: 8, paddingRight: 16 }}
+      >
         {options.map((option) => (
           <Chip
             key={option.value}
-            size="sm"
+            size="lg"
             selected={value === option.value}
             onPress={() => onChange(option.value)}
+            hitSlop={8}
+            accessibilityLabel={`Filter by ${option.label}`}
           >
             {option.label}
           </Chip>
         ))}
-      </View>
+      </ScrollView>
     </View>
   );
 }
 
-/** Category and date filters, applied together by the activity service. */
 export function ActivityFilters({
   category,
   range,
@@ -39,35 +44,37 @@ export function ActivityFilters({
   onReset,
 }) {
   return (
-    <Card>
-      <Card.Content className="gap-4">
-        <FilterRow
-          label="Category"
-          options={ACTIVITY_CATEGORY_FILTERS}
-          value={category}
-          onChange={onCategoryChange}
-        />
-        <FilterRow
-          label="Date range"
-          options={ACTIVITY_DATE_RANGES}
-          value={range}
-          onChange={onRangeChange}
-        />
-        <View className="flex-row items-center justify-between gap-2">
-          <Text size="xs" muted>
-            {totalMatches} matching {totalMatches === 1 ? 'event' : 'events'}
-          </Text>
+    <View className="gap-3">
+      <View className="flex-row items-center gap-3">
+        <Text size="sm" weight="medium" className="flex-1">
+          {totalMatches} {totalMatches === 1 ? 'event' : 'events'}
+        </Text>
+        {isFiltered ? (
           <Button
-            size="sm"
             variant="ghost"
-            disabled={!isFiltered}
+            size="sm"
             onPress={onReset}
-            accessibilityLabel={`Reset filters to ${DEFAULT_ACTIVITY_FILTERS.range} and all categories`}
+            accessibilityLabel="Reset activity filters"
           >
-            Reset filters
+            Reset
           </Button>
-        </View>
-      </Card.Content>
-    </Card>
+        ) : null}
+      </View>
+
+      <FilterRow
+        label="Category"
+        options={ACTIVITY_CATEGORY_FILTERS}
+        value={category}
+        onChange={onCategoryChange}
+        accessibilityLabel="Activity category filter"
+      />
+      <FilterRow
+        label="Date range"
+        options={ACTIVITY_DATE_RANGES}
+        value={range}
+        onChange={onRangeChange}
+        accessibilityLabel="Activity date range filter"
+      />
+    </View>
   );
 }

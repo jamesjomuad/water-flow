@@ -1,111 +1,131 @@
 import { View } from 'react-native';
-import { Badge, Button, Card, Separator, Slider, Text } from 'panelui-native';
+import { useCSSVariable } from 'uniwind';
+import {
+  Badge,
+  Button,
+  Collapsible,
+  Separator,
+  Slider,
+  Text,
+} from 'panelui-native';
 import { FlaskConical, RotateCcw } from 'lucide-react-native';
 import { DEVICE_CONFIG } from '../../constants/deviceConfig';
-import { useDeviceStore } from '../../stores/deviceStore';
 import { useSimulationStore } from '../../stores/simulationStore';
 import { useTankStore } from '../../stores/tankStore';
+import { useDeviceStore } from '../../stores/deviceStore';
+
+const LOW_WATER = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
+const STOP_LEVEL = DEVICE_CONFIG.elevatedTank.autoStopPercent;
 
 /**
- * Development controls for the simulated system.
- * Each control subscribes to its own slice, so dragging the elevated tank
- * slider does not re-render anything watching the pump.
+ * Development-only controls. Kept collapsed and visually secondary so the
+ * simulated readings never read as real hardware controls.
  */
 export function SimulationControls() {
   const groundLevel = useTankStore((state) => state.groundLevel);
   const elevatedLevel = useTankStore((state) => state.elevatedLevel);
-  const pumpRunning = useDeviceStore((state) => state.pumpRunning);
-  const safetyLockout = useDeviceStore((state) => state.safetyLockout);
   const setGroundLevel = useSimulationStore((state) => state.setGroundLevel);
-  const setElevatedLevel = useSimulationStore((state) => state.setElevatedLevel);
+  const setElevatedLevel = useSimulationStore(
+    (state) => state.setElevatedLevel
+  );
   const resetSimulation = useSimulationStore((state) => state.resetSimulation);
-  const startPump = useDeviceStore((state) => state.startPump);
-  const stopPump = useDeviceStore((state) => state.stopPump);
+  const safetyLockout = useDeviceStore((state) => state.safetyLockout);
   const setSafetyLockout = useDeviceStore((state) => state.setSafetyLockout);
-
-  const lowWater = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
-  const stopLevel = DEVICE_CONFIG.elevatedTank.autoStopPercent;
+  const warningColor = useCSSVariable('--color-warning');
 
   return (
-    <Card className="border-warning/30">
-      <Card.Header className="pb-3">
-        <View className="flex-row items-center justify-between gap-2">
-          <View className="flex-row items-center gap-2">
-            <View className="rounded-xl bg-warning-subtle p-2">
-              <FlaskConical size={18} color="#f59e0b" />
-            </View>
-            <View>
-              <Card.Title>Simulation Controls</Card.Title>
-              <Card.Description>Development/testing only - no hardware</Card.Description>
-            </View>
+    <Collapsible variant="surface" className="border-warning/30">
+      <Collapsible.Trigger
+        className="px-4 py-3"
+        accessibilityLabel="Simulation controls"
+        accessibilityHint="Expands the simulated tank level and safety controls"
+      >
+        <View className="flex-1 flex-row items-center gap-3">
+          <View className="rounded-xl bg-warning-subtle p-2">
+            <FlaskConical size={16} color={warningColor} />
           </View>
-          <Badge variant="warning">Sim only</Badge>
+          <View className="flex-1">
+            <Collapsible.Title className="text-sm font-semibold">
+              Simulation controls
+            </Collapsible.Title>
+            <Text size="xs" muted>
+              Development and testing only — no hardware
+            </Text>
+          </View>
+          <Badge variant="warning" size="sm">
+            Sim only
+          </Badge>
+          <Collapsible.Indicator />
         </View>
-      </Card.Header>
-      <Card.Content className="gap-4">
-        <Slider
-          label="Elevated tank level"
-          showValue
-          formatValue={(v) => `${Math.round(v)}%`}
-          value={elevatedLevel}
-          onValueChange={setElevatedLevel}
-          min={0}
-          max={100}
-          step={1}
-          color={elevatedLevel >= stopLevel ? 'destructive' : 'info'}
-        />
-        <Text size="xs" muted>
-          Auto-stop triggers at {stopLevel}%.
-        </Text>
+      </Collapsible.Trigger>
 
-        <Slider
-          label="Ground tank level"
-          showValue
-          formatValue={(v) => `${Math.round(v)}%`}
-          value={groundLevel}
-          onValueChange={setGroundLevel}
-          min={0}
-          max={100}
-          step={1}
-          color={groundLevel <= lowWater ? 'warning' : 'info'}
-        />
-        <Text size="xs" muted>
-          Low-water protection triggers at {lowWater}%.
-        </Text>
+      <Collapsible.Content className="px-4 pb-4">
+        <View className="gap-4">
+          <View className="gap-1.5">
+            <Slider
+              label="Elevated tank level"
+              showValue
+              formatValue={(value) => `${value}%`}
+              value={elevatedLevel}
+              onValueChange={setElevatedLevel}
+              min={0}
+              max={100}
+              step={1}
+              color={elevatedLevel >= STOP_LEVEL ? 'destructive' : 'info'}
+            />
+            <Text size="xs" muted>
+              Auto-stop triggers at {STOP_LEVEL}%.
+            </Text>
+          </View>
 
-        <Separator />
+          <View className="gap-1.5">
+            <Slider
+              label="Ground tank level"
+              showValue
+              formatValue={(value) => `${value}%`}
+              value={groundLevel}
+              onValueChange={setGroundLevel}
+              min={0}
+              max={100}
+              step={1}
+              color={groundLevel <= LOW_WATER ? 'warning' : 'info'}
+            />
+            <Text size="xs" muted>
+              Low-water protection triggers at {LOW_WATER}%.
+            </Text>
+          </View>
 
-        <View className="flex-row gap-2">
-          <Button className="flex-1" variant="secondary" onPress={startPump} disabled={pumpRunning}>
-            Simulate running
-          </Button>
-          <Button className="flex-1" variant="outline" onPress={stopPump}>
-            Simulate stop
-          </Button>
+          <Separator />
+
+          <View className="flex-row gap-2">
+            <Button
+              variant={safetyLockout ? 'secondary' : 'outline'}
+              size="sm"
+              className="flex-1"
+              onPress={() => setSafetyLockout(!safetyLockout)}
+              accessibilityLabel={
+                safetyLockout ? 'Clear safety lockout' : 'Trigger safety lockout'
+              }
+            >
+              {safetyLockout ? 'Clear lockout' : 'Trigger lockout'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              onPress={resetSimulation}
+              startContent={<RotateCcw size={14} />}
+              accessibilityLabel="Reset simulation"
+            >
+              Reset
+            </Button>
+          </View>
+
+          <Text size="xs" muted>
+            Pump start and stop live in Pump Control. Simulation changes obey
+            the same safety limits as real operation.
+          </Text>
         </View>
-
-        <View className="flex-row gap-2">
-          <Button
-            className="flex-1"
-            variant={safetyLockout ? 'destructive' : 'outline'}
-            onPress={() => setSafetyLockout(!safetyLockout)}
-          >
-            {safetyLockout ? 'Clear lockout' : 'Trigger lockout'}
-          </Button>
-          <Button
-            className="flex-1"
-            variant="ghost"
-            onPress={resetSimulation}
-            startContent={<RotateCcw size={16} />}
-          >
-            Reset
-          </Button>
-        </View>
-
-        <Text size="xs" muted>
-          Simulation controls respect safety conditions: start is refused at low water, 90% full, or lockout.
-        </Text>
-      </Card.Content>
-    </Card>
+      </Collapsible.Content>
+    </Collapsible>
   );
 }

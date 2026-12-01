@@ -1,66 +1,88 @@
 import { useMemo } from 'react';
 import { FlatList, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Alert, EmptyState, Skeleton, Text } from 'panelui-native';
-import { History } from 'lucide-react-native';
+import {
+  Alert,
+  Button,
+  EmptyState,
+  Skeleton,
+  Text,
+} from 'panelui-native';
+import { History, SearchX } from 'lucide-react-native';
 import { ActivityItem } from './ActivityItem';
 import { formatDayHeading, toDayKey } from '../../utils/dateTime';
 
 function buildRows(events) {
-  const perDay = new Map();
-  for (const event of events) {
-    const key = toDayKey(event.timestamp);
-    perDay.set(key, (perDay.get(key) || 0) + 1);
-  }
+  const counts = new Map();
+  events.forEach((event) => {
+    const dayKey = toDayKey(event.timestamp);
+    counts.set(dayKey, (counts.get(dayKey) || 0) + 1);
+  });
 
   const rows = [];
-  let lastKey = null;
+  let currentKey = null;
 
-  for (const event of events) {
-    const key = toDayKey(event.timestamp);
-    if (key !== lastKey) {
-      rows.push({ kind: 'day', key, count: perDay.get(key) || 0 });
-      lastKey = key;
+  events.forEach((event) => {
+    const dayKey = toDayKey(event.timestamp);
+    if (dayKey !== currentKey) {
+      currentKey = dayKey;
+      rows.push({
+        kind: 'day',
+        key: `day-${dayKey}`,
+        dayKey,
+        count: counts.get(dayKey),
+      });
     }
     rows.push({ kind: 'event', key: event.id, event });
-  }
+  });
 
   return rows;
 }
 
 function LoadingState() {
   return (
-    <View className="gap-3 py-4">
+    <View className="gap-3 py-2">
       <Text size="sm" muted>
-        Loading activity…
+        Loading saved activity…
       </Text>
-      <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-4 w-full" />
-      <Skeleton className="h-4 w-1/2" />
+      {[0, 1, 2, 3].map((item) => (
+        <Skeleton key={item} className="h-16 w-full rounded-xl" />
+      ))}
     </View>
   );
 }
 
-function EmptyActivity() {
+function EmptyActivity({ isFiltered, onReset, unavailable }) {
   return (
-    <EmptyState size="sm">
+    <EmptyState size="sm" className="py-8">
       <EmptyState.Media variant="icon">
-        <History size={22} />
+        {isFiltered ? <SearchX size={22} /> : <History size={22} />}
       </EmptyState.Media>
-      <EmptyState.Title>No matching activity</EmptyState.Title>
+      <EmptyState.Title>
+        {unavailable
+          ? 'Activity unavailable'
+          : isFiltered
+            ? 'No matching events'
+            : 'No activity yet'}
+      </EmptyState.Title>
       <EmptyState.Description>
-        Pump and tank events appear here as the simulation runs. Try a wider date range or reset
-        the filters.
+        {unavailable
+          ? 'Saved activity could not be loaded. Check the error above and try again later.'
+          : isFiltered
+            ? 'Nothing matches the selected category and date range. Reset the filters or choose a wider range.'
+            : 'Pump and tank events appear here as the simulation runs.'}
       </EmptyState.Description>
+      {isFiltered && onReset ? (
+        <EmptyState.Content>
+          <Button variant="outline" size="sm" onPress={onReset}>
+            Reset filters
+          </Button>
+        </EmptyState.Content>
+      ) : null}
     </EmptyState>
   );
 }
 
-/**
- * Grouped, newest-first history. The list is virtualised because the stored
- * log can hold hundreds of records; day headings are flattened into the same
- * data array so a single `FlatList` renders the whole page.
- */
 export function ActivityTimeline({
   events,
   loaded,
@@ -69,6 +91,8 @@ export function ActivityTimeline({
   header,
   onEndReached,
   onSelect,
+  isFiltered,
+  onReset,
 }) {
   const insets = useSafeAreaInsets();
   const rows = useMemo(() => buildRows(events), [events]);
@@ -77,9 +101,10 @@ export function ActivityTimeline({
     <View className="gap-4">
       {header}
       {error ? (
-        <Alert variant="warning">
+        <Alert variant="destructive">
           <Alert.Indicator />
           <Alert.Content>
+            <Alert.Title>Activity could not be loaded</Alert.Title>
             <Alert.Description>{error}</Alert.Description>
           </Alert.Content>
         </Alert>
@@ -90,15 +115,23 @@ export function ActivityTimeline({
   return (
     <FlatList
       className="flex-1 bg-background"
-      data={rows}
-      keyExtractor={(row) => (row.kind === 'day' ? `day-${row.key}` : row.key)}
       contentContainerStyle={{
         paddingTop: insets.top + 16,
         paddingBottom: Math.max(insets.bottom, 24) + 24,
         paddingHorizontal: 16,
       }}
+      data={rows}
+      keyExtractor={(item) => item.key}
       ListHeaderComponent={listHeader}
-      ListEmptyComponent={!loaded ? <LoadingState /> : <EmptyActivity />}
+      ListEmptyComponent={
+        !loaded ? (
+          <LoadingState />
+        ) : error ? (
+          <EmptyActivity unavailable />
+        ) : (
+          <EmptyActivity isFiltered={isFiltered} onReset={onReset} />
+        )
+      }
       ListFooterComponent={
         hasMore ? (
           <Text size="xs" muted className="py-4 text-center">
@@ -106,20 +139,31 @@ export function ActivityTimeline({
           </Text>
         ) : null
       }
-      renderItem={({ item }) =>
-        item.kind === 'day' ? (
-          <View className="flex-row items-baseline justify-between pt-5 pb-2">
-            <Text size="sm" weight="medium" muted className="uppercase tracking-wider">
-              {formatDayHeading(item.key)}
-            </Text>
-            <Text size="xs" muted>
-              {item.count} {item.count === 1 ? 'event' : 'events'}
-            </Text>
+      renderItem={({ item }) => {
+        if (item.kind === 'day') {
+          return (
+            <View className="flex-row items-baseline justify-between border-b border-border pb-2 pt-6">
+              <Text
+                size="xs"
+                weight="medium"
+                muted
+                className="uppercase tracking-wider"
+              >
+                {formatDayHeading(item.dayKey)}
+              </Text>
+              <Text size="xs" muted>
+                {item.count} {item.count === 1 ? 'event' : 'events'}
+              </Text>
+            </View>
+          );
+        }
+
+        return (
+          <View className="border-b border-border">
+            <ActivityItem event={item.event} onPress={onSelect} />
           </View>
-        ) : (
-          <ActivityItem event={item.event} onPress={() => onSelect(item.event)} />
-        )
-      }
+        );
+      }}
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}
       keyboardShouldPersistTaps="handled"
