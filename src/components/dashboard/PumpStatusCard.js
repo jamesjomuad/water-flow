@@ -1,22 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
-import { Alert, Badge, Button, Card, Separator, Text, toast } from 'panelui-native';
-import { Play, Power, Square } from 'lucide-react-native';
+import { Alert, Badge, Button, Card, Text, toast } from 'panelui-native';
+import { Power } from 'lucide-react-native';
 import {
   PUMP_STATE_LABELS,
   PUMP_STATES,
 } from '../../constants/deviceConfig';
 import { useConfigStore } from '../../stores/configStore';
 import { useDeviceStore } from '../../stores/deviceStore';
-
-function formatRuntime(totalSeconds) {
-  const seconds = Math.max(0, Number(totalSeconds) || 0);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const remainder = seconds % 60;
-  return `${hours}h ${minutes}m ${remainder}s`;
-}
 
 function stateVariant(pumpState) {
   if (pumpState === PUMP_STATES.RUNNING) return 'success';
@@ -33,7 +25,6 @@ function stateVariant(pumpState) {
 export function PumpStatusCard() {
   const pumpState = useDeviceStore((state) => state.pumpState);
   const pumpRunning = useDeviceStore((state) => state.pumpRunning);
-  const runtimeSeconds = useDeviceStore((state) => state.runtimeSeconds);
   const canStart = useDeviceStore((state) => state.canStart);
   const startPump = useDeviceStore((state) => state.startPump);
   const stopPump = useDeviceStore((state) => state.stopPump);
@@ -44,8 +35,7 @@ export function PumpStatusCard() {
   const pump = config.pump;
 
   const primaryColor = useCSSVariable('--color-primary');
-  const primaryForegroundColor = useCSSVariable('--color-primary-foreground');
-  const foregroundColor = useCSSVariable('--color-foreground');
+  const successColor = useCSSVariable('--color-success');
 
   const [pendingAction, setPendingAction] = useState(null);
   const pendingTimer = useRef(null);
@@ -120,35 +110,37 @@ export function PumpStatusCard() {
   };
 
   const startUnavailable = !pumpRunning && !canStart;
-  const buttonLabel = pending
-    ? pendingAction === 'stop'
-      ? 'Stopping…'
-      : 'Starting…'
-    : pumpRunning
-      ? 'Stop pump'
-      : 'Start pump';
 
   return (
     <Card>
       <Card.Header className="px-5 pb-3 pt-5">
         <View className="flex-row items-center gap-3">
-          <View className="rounded-xl bg-primary/10 p-2">
-            <Power size={18} color={primaryColor} />
-          </View>
+          <Button
+            size="icon"
+            variant="ghost"
+            className={
+              pumpRunning
+                ? 'rounded-xl bg-success/10'
+                : 'rounded-xl bg-primary/10'
+            }
+            onPress={handlePress}
+            disabled={startUnavailable}
+            loading={pending}
+            accessibilityLabel={pumpRunning ? 'Stop simulated pump' : 'Start simulated pump'}
+          >
+            <Power size={18} color={pumpRunning ? successColor : primaryColor} />
+          </Button>
           <View className="flex-1 gap-0.5">
             <Card.Title>{pump.name}</Card.Title>
             <Card.Description>Simulated transfer pump</Card.Description>
           </View>
-          <Badge size="sm" variant={stateVariant(pumpState)}>
-            {PUMP_STATE_LABELS[pumpState] || 'Unknown'}
-          </Badge>
         </View>
       </Card.Header>
 
       <Card.Content className="gap-3 px-5 pb-5 pt-0">
         <View className="flex-row flex-wrap items-center gap-1.5">
-          <Badge size="sm" variant={pumpRunning ? 'success' : 'secondary'}>
-            {pumpRunning ? 'Running' : 'Stopped'}
+          <Badge size="sm" variant={stateVariant(pumpState)}>
+            {PUMP_STATE_LABELS[pumpState] || 'Unknown'}
           </Badge>
           <Text size="xs" muted>
             {pump.voltageVolts} V DC · {pump.powerWatts} W · {pump.currentAmps} A
@@ -164,53 +156,6 @@ export function PumpStatusCard() {
             </Alert.Content>
           </Alert>
         ) : null}
-
-        <Separator />
-
-        <View className="flex-row gap-3">
-          <View className="flex-1 gap-0.5">
-            <Text size="xs" muted>
-              Runtime
-            </Text>
-            <Text size="sm" weight="medium">
-              {pumpRunning ? formatRuntime(runtimeSeconds) : '—'}
-            </Text>
-          </View>
-          <View className="flex-1 gap-0.5">
-            <Text size="xs" muted>
-              Current state
-            </Text>
-            <Text size="sm" weight="medium">
-              {PUMP_STATE_LABELS[pumpState] || 'Unknown'}
-            </Text>
-          </View>
-        </View>
-
-        <Button
-          fullWidth
-          variant={pumpRunning ? 'outline' : 'primary'}
-          onPress={handlePress}
-          disabled={startUnavailable}
-          loading={pending}
-          startContent={
-            pumpRunning || pendingAction === 'stop' ? (
-              <Square size={16} color={foregroundColor} />
-            ) : (
-              <Play size={16} color={primaryForegroundColor} />
-            )
-          }
-          accessibilityLabel={pumpRunning ? 'Stop simulated pump' : 'Start simulated pump'}
-        >
-          {buttonLabel}
-        </Button>
-
-        <Text size="xs" muted>
-          {pumpRunning
-            ? 'Stop is always available in simulation.'
-            : startUnavailable
-              ? `Start unavailable: ${startDisabledReason}.`
-              : 'Start is available. Safety checks run before the pump starts.'}
-        </Text>
       </Card.Content>
     </Card>
   );
