@@ -188,7 +188,7 @@ export function PumpStatusCard() {
 
         <Button
           fullWidth
-          variant={pumpRunning ? 'outline' : 'default'}
+          variant={pumpRunning ? 'outline' : 'primary'}
           onPress={handlePress}
           disabled={startUnavailable}
           loading={pending}
