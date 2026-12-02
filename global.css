@@ -6,3 +6,25 @@
    the package rather than in this project — without this line every one of
    them renders unstyled, which reads like a broken install. */
 @source './node_modules/panelui-native/src';
+
+/*
+ * In dark themes the default border token is nearly invisible, so cards and
+ * separators lose their structure. Tying the border token to the family's
+ * primary accent keeps both visible without introducing a second palette.
+ * Light themes keep the stock neutral borders.
+ */
+@layer theme {
+  :root {
+    @variant dark {
+      --color-border: var(--color-primary);
+    }
+
+    @variant moon-dark {
+      --color-border: var(--color-primary);
+    }
+
+    @variant grass-dark {
+      --color-border: var(--color-primary);
+    }
+  }
+}
