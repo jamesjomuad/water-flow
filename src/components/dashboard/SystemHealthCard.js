@@ -26,6 +26,7 @@ export function SystemHealthCard() {
   const elevatedFloat = useTankStore((state) => state.elevatedFloat);
   const pumpState = useDeviceStore((state) => state.pumpState);
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
+  const deviceOnline = useDeviceStore((state) => state.deviceOnline);
   const config = useConfigStore((state) => state.config);
   const successColor = useCSSVariable('--color-success');
   const mutedColor = useCSSVariable('--color-muted-foreground');
@@ -37,7 +38,17 @@ export function SystemHealthCard() {
   const elevatedOk = elevatedLevel < autoStopPercent;
   const protectionOk =
     pumpState !== PUMP_STATES.LOW_WATER_PROTECTION && pumpState !== PUMP_STATES.SAFETY_LOCKOUT;
-  const simulation = connectionStatus === 'simulation';
+  const connected = connectionStatus === 'connected' && deviceOnline;
+  const connectionLabel = connected
+    ? 'Connected'
+    : connectionStatus === 'reconnecting'
+      ? 'Reconnecting'
+      : connectionStatus === 'connecting'
+        ? 'Connecting'
+        : 'Disconnected';
+  const connectionDescription = connected
+    ? 'Simulated SSE stream connected - no ESP32 attached'
+    : `Simulated SSE stream ${connectionLabel.toLowerCase()} - no ESP32 attached`;
 
   return (
     <Card>
@@ -50,11 +61,7 @@ export function SystemHealthCard() {
             <Card.Title>System Health</Card.Title>
             <Card.Description>Simulated indicators, no hardware connected</Card.Description>
           </View>
-          {simulation ? (
-            <Badge variant="info">Simulation</Badge>
-          ) : (
-            <Badge variant="success">Live</Badge>
-          )}
+          <Badge variant="info">Simulation</Badge>
         </View>
       </Card.Header>
       <Card.Content className="p-0">
@@ -106,17 +113,27 @@ export function SystemHealthCard() {
         <Separator />
         <Item>
           <Item.Media variant="icon">
-            {simulation ? <WifiOff size={16} color={mutedColor} /> : <Wifi size={16} color={successColor} />}
+            {connected ? (
+              <Wifi size={16} color={successColor} />
+            ) : (
+              <WifiOff size={16} color={mutedColor} />
+            )}
           </Item.Media>
           <Item.Content>
             <Item.Title>Device connection</Item.Title>
-            <Item.Description>
-              {simulation ? 'Simulation Mode - ESP32 not connected' : 'Device connected'}
-            </Item.Description>
+            <Item.Description>{connectionDescription}</Item.Description>
           </Item.Content>
           <Item.Actions>
-            <Badge variant={simulation ? 'info' : 'success'}>
-              {simulation ? 'Simulation' : 'Connected'}
+            <Badge
+              variant={
+                connected
+                  ? 'success'
+                  : connectionStatus === 'reconnecting'
+                    ? 'warning'
+                    : 'secondary'
+              }
+            >
+              {connectionLabel}
             </Badge>
           </Item.Actions>
         </Item>

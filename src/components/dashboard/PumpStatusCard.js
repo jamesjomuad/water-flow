@@ -9,6 +9,7 @@ import {
 } from '../../constants/deviceConfig';
 import { useConfigStore } from '../../stores/configStore';
 import { useDeviceStore } from '../../stores/deviceStore';
+import { useTankStore } from '../../stores/tankStore';
 
 function stateVariant(pumpState) {
   if (pumpState === PUMP_STATES.RUNNING) return 'success';
@@ -25,14 +26,24 @@ function stateVariant(pumpState) {
 export function PumpStatusCard() {
   const pumpState = useDeviceStore((state) => state.pumpState);
   const pumpRunning = useDeviceStore((state) => state.pumpRunning);
-  const canStart = useDeviceStore((state) => state.canStart);
+  const connectionStatus = useDeviceStore((state) => state.connectionStatus);
+  const deviceOnline = useDeviceStore((state) => state.deviceOnline);
+  const safetyLockout = useDeviceStore((state) => state.safetyLockout);
   const startPump = useDeviceStore((state) => state.startPump);
   const stopPump = useDeviceStore((state) => state.stopPump);
+  const groundLevel = useTankStore((state) => state.groundLevel);
+  const elevatedLevel = useTankStore((state) => state.elevatedLevel);
   const config = useConfigStore((state) => state.config);
 
   const stopPercent = config.elevatedTank.targetStopPercent;
   const cutoffPercent = config.groundTank.lowWaterCutoffPercent;
   const pump = config.pump;
+  const canStart =
+    connectionStatus === 'connected' &&
+    deviceOnline &&
+    !safetyLockout &&
+    elevatedLevel < stopPercent &&
+    groundLevel > cutoffPercent;
 
   const primaryColor = useCSSVariable('--color-primary');
   const successColor = useCSSVariable('--color-success');
@@ -46,7 +57,9 @@ export function PumpStatusCard() {
   }, []);
 
   let startDisabledReason = 'Start conditions not met';
-  if (pumpState === PUMP_STATES.TANK_FULL) {
+  if (connectionStatus !== 'connected' || !deviceOnline) {
+    startDisabledReason = 'Simulated device is disconnected';
+  } else if (pumpState === PUMP_STATES.TANK_FULL) {
     startDisabledReason = `Elevated tank is at the ${stopPercent}% stop level`;
   } else if (pumpState === PUMP_STATES.LOW_WATER_PROTECTION) {
     startDisabledReason = `Ground tank is at or below the ${cutoffPercent}% cutoff`;
@@ -55,7 +68,13 @@ export function PumpStatusCard() {
   }
 
   let safetyAlert = null;
-  if (pumpState === PUMP_STATES.SAFETY_LOCKOUT) {
+  if (connectionStatus !== 'connected' || !deviceOnline) {
+    safetyAlert = {
+      variant: 'warning',
+      title: 'Simulated stream unavailable',
+      description: 'Pump commands are disabled until the device stream reconnects.',
+    };
+  } else if (pumpState === PUMP_STATES.SAFETY_LOCKOUT) {
     safetyAlert = {
       variant: 'destructive',
       title: 'Safety lockout active',
@@ -82,25 +101,24 @@ export function PumpStatusCard() {
     setPendingAction(pumpRunning ? 'stop' : 'start');
 
     if (pumpRunning) {
-      stopPump();
-      toast.show({
-        variant: 'info',
-        label: 'Pump stopped',
-        description: 'The simulated transfer pump is off.',
-      });
+      const result = stopPump();
+      if (!result?.ok) {
+        toast.show({
+          variant: 'destructive',
+          label: 'Stop command not delivered',
+          description: 'The simulated device is disconnected.',
+        });
+      }
     } else {
       const result = startPump();
-      if (result?.ok) {
-        toast.show({
-          variant: 'success',
-          label: 'Pump started',
-          description: 'Safety checks passed. Simulated transfer is running.',
-        });
-      } else {
+      if (!result?.ok) {
         toast.show({
           variant: 'destructive',
           label: 'Start blocked',
-          description: `${startDisabledReason}.`,
+          description:
+            result?.reason === 'disconnected'
+              ? 'The simulated device is disconnected.'
+              : `${startDisabledReason}.`,
         });
       }
     }

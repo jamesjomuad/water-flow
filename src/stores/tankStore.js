@@ -1,37 +1,47 @@
 import { create } from 'zustand';
-import { mockDeviceService } from '../services/device/mockDeviceService';
 
 /**
- * Tank levels and float-switch readings.
+ * Tank levels and float-switch readings received from device events.
  *
- * Kept separate from the device store so a simulation tick that only moves
- * water does not notify pump or connection subscribers.
+ * Kept separate from pump and connection state so tank events do not notify
+ * subscribers that only need device status.
  */
 
-function tankSlice(snapshot) {
-  return {
-    groundLevel: snapshot.groundLevel,
-    elevatedLevel: snapshot.elevatedLevel,
-    groundFloat: snapshot.groundFloat,
-    elevatedFloat: snapshot.elevatedFloat,
-  };
-}
-
-const initialState = tankSlice(mockDeviceService.getSnapshot());
-
 export const useTankStore = create((set, get) => ({
-  ...initialState,
-  lastSensorUpdateAt: Date.now(),
+  groundLevel: 0,
+  elevatedLevel: 0,
+  groundFloat: 'unknown',
+  elevatedFloat: 'unknown',
+  lastTankUpdateAt: null,
+  lastSensorUpdateAt: null,
 
-  /** Applied by the store bridge; only writes when a reading actually changed. */
-  syncSnapshot(snapshot) {
-    const next = tankSlice(snapshot);
+  applyTankUpdate(data, timestamp) {
     const current = get();
-    for (const key of Object.keys(next)) {
-      if (current[key] !== next[key]) {
-        set({ ...next, lastSensorUpdateAt: Date.now() });
-        return;
-      }
+    if (
+      current.groundLevel === data.groundLevel &&
+      current.elevatedLevel === data.elevatedLevel
+    ) {
+      return;
     }
+    set({
+      groundLevel: data.groundLevel,
+      elevatedLevel: data.elevatedLevel,
+      lastTankUpdateAt: timestamp,
+    });
+  },
+
+  applySensorUpdate(data, timestamp) {
+    const current = get();
+    if (
+      current.groundFloat === data.groundFloat &&
+      current.elevatedFloat === data.elevatedFloat
+    ) {
+      return;
+    }
+    set({
+      groundFloat: data.groundFloat,
+      elevatedFloat: data.elevatedFloat,
+      lastSensorUpdateAt: timestamp,
+    });
   },
 }));

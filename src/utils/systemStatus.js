@@ -7,14 +7,13 @@
  */
 import { PUMP_STATES } from '../constants/deviceConfig';
 
-const ONLINE_CONNECTIONS = new Set(['simulation', 'connected']);
-
 export function isDeviceOnline(connectionStatus) {
-  return ONLINE_CONNECTIONS.has(connectionStatus);
+  return connectionStatus === 'connected';
 }
 
 export function getSystemStatus({
   connectionStatus,
+  deviceOnline = true,
   pumpState,
   pumpRunning,
   safetyLockout,
@@ -23,7 +22,7 @@ export function getSystemStatus({
   elevatedStopPercent = 90,
   groundLowPercent = 20,
 }) {
-  if (!isDeviceOnline(connectionStatus)) {
+  if (!isDeviceOnline(connectionStatus) || !deviceOnline) {
     return {
       key: 'offline',
       label: 'Device offline',

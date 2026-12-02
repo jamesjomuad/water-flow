@@ -1,21 +1,22 @@
 import { create } from 'zustand';
 import { DEVICE_CONFIG } from '../constants/deviceConfig';
-import { mockDeviceService } from '../services/device/mockDeviceService';
+import { mockDeviceSimulator } from '../services/device/mockDeviceSimulator';
+import { mockSseTransport } from '../services/device/mockSseTransport';
 
 /**
  * Simulation configuration and manual level controls.
  *
- * The tick itself still runs inside `mockDeviceService`; the store exposes the
- * settings the controls display and the actions that change simulated levels
- * or reset the session. Level values live in `tankStore` so they have exactly
- * one home.
+ * Simulation controls issue commands to the simulator. Resulting device data
+ * reaches the stores only through the event service.
  */
 
 export const useSimulationStore = create(() => ({
   tickMs: DEVICE_CONFIG.simulation.tickMs,
   transferPercentPerTick: DEVICE_CONFIG.simulation.transferPercentPerTick,
 
-  setGroundLevel: (level) => mockDeviceService.adjustGroundLevel(level),
-  setElevatedLevel: (level) => mockDeviceService.adjustElevatedLevel(level),
-  resetSimulation: () => mockDeviceService.resetSimulation(),
+  setGroundLevel: (level) => mockDeviceSimulator.adjustGroundLevel(level),
+  setElevatedLevel: (level) => mockDeviceSimulator.adjustElevatedLevel(level),
+  setSafetyLockout: (active) => mockDeviceSimulator.setSafetyLockout(active),
+  resetSimulation: () => mockDeviceSimulator.resetSimulation(),
+  simulateConnectionError: () => mockSseTransport.simulateConnectionError(),
 }));

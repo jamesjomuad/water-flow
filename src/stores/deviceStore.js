@@ -1,44 +1,52 @@
 import { create } from 'zustand';
-import { getCanStartPump, mockDeviceService } from '../services/device/mockDeviceService';
+import { mockDeviceCommandService } from '../services/device/mockDeviceCommandService';
 
 /**
- * Pump, connection and lockout state read by the Dashboard and Settings.
- *
- * The simulation engine in `mockDeviceService` stays the single source of truth
- * for safety decisions; this store is a view slice the bridge keeps in step.
- * Actions call the service rather than changing state here, so a component can
- * never bypass a safety check.
+ * Pump and connection state received from the device event service.
  */
 
-function deviceSlice(snapshot) {
-  return {
-    pumpRunning: snapshot.pumpRunning,
-    pumpState: snapshot.pumpState,
-    connectionStatus: snapshot.connectionStatus,
-    safetyLockout: snapshot.safetyLockout,
-    runtimeSeconds: snapshot.runtimeSeconds,
-    canStart: getCanStartPump(snapshot),
-  };
+function updateIfChanged(set, get, patch) {
+  const current = get();
+  if (Object.keys(patch).some((key) => current[key] !== patch[key])) set(patch);
 }
 
-const initialState = deviceSlice(mockDeviceService.getSnapshot());
-
 export const useDeviceStore = create((set, get) => ({
-  ...initialState,
+  pumpRunning: false,
+  pumpState: 'stopped',
+  connectionStatus: 'disconnected',
+  deviceOnline: false,
+  deviceUptimeSeconds: null,
+  safetyLockout: false,
+  runtimeSeconds: 0,
+  lastSeenAt: null,
 
-  /** Applied by the store bridge; only writes when a value actually changed. */
-  syncSnapshot(snapshot) {
-    const next = deviceSlice(snapshot);
-    const current = get();
-    for (const key of Object.keys(next)) {
-      if (current[key] !== next[key]) {
-        set(next);
-        return;
-      }
-    }
+  applyDeviceStatus(data) {
+    updateIfChanged(set, get, {
+      deviceOnline: data.online,
+      deviceUptimeSeconds: data.uptimeSeconds ?? get().deviceUptimeSeconds,
+    });
   },
 
-  startPump: () => mockDeviceService.startPump(),
-  stopPump: () => mockDeviceService.stopPump(),
-  setSafetyLockout: (active) => mockDeviceService.setSafetyLockout(active),
+  applyPumpUpdate(data) {
+    updateIfChanged(set, get, {
+      pumpRunning: data.running,
+      pumpState: data.pumpState ?? (data.running ? 'running' : 'stopped'),
+      safetyLockout: data.safetyLockout ?? get().safetyLockout,
+      runtimeSeconds: data.runtimeSeconds ?? get().runtimeSeconds,
+    });
+  },
+
+  applyHeartbeat(timestamp, data) {
+    updateIfChanged(set, get, {
+      lastSeenAt: timestamp,
+      deviceUptimeSeconds: data.uptimeSeconds ?? get().deviceUptimeSeconds,
+    });
+  },
+
+  setConnectionStatus(connectionStatus) {
+    updateIfChanged(set, get, { connectionStatus });
+  },
+
+  startPump: () => mockDeviceCommandService.startPump(),
+  stopPump: () => mockDeviceCommandService.stopPump(),
 }));

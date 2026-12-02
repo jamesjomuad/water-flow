@@ -8,7 +8,7 @@ import {
   Slider,
   Text,
 } from 'panelui-native';
-import { FlaskConical, RotateCcw } from 'lucide-react-native';
+import { FlaskConical, RotateCcw, WifiOff } from 'lucide-react-native';
 import { useSimulationStore } from '../../stores/simulationStore';
 import { useTankStore } from '../../stores/tankStore';
 import { useDeviceStore } from '../../stores/deviceStore';
@@ -26,8 +26,12 @@ export function SimulationControls() {
     (state) => state.setElevatedLevel
   );
   const resetSimulation = useSimulationStore((state) => state.resetSimulation);
+  const simulateConnectionError = useSimulationStore(
+    (state) => state.simulateConnectionError
+  );
   const safetyLockout = useDeviceStore((state) => state.safetyLockout);
-  const setSafetyLockout = useDeviceStore((state) => state.setSafetyLockout);
+  const setSafetyLockout = useSimulationStore((state) => state.setSafetyLockout);
+  const connectionStatus = useDeviceStore((state) => state.connectionStatus);
   const config = useConfigStore((state) => state.config);
   const warningColor = useCSSVariable('--color-warning');
 
@@ -98,7 +102,7 @@ export function SimulationControls() {
 
           <Separator />
 
-          <View className="flex-row gap-2">
+          <View className="flex-row flex-wrap gap-2">
             <Button
               variant={safetyLockout ? 'secondary' : 'outline'}
               size="sm"
@@ -120,6 +124,20 @@ export function SimulationControls() {
               Reset
             </Button>
           </View>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onPress={simulateConnectionError}
+            disabled={connectionStatus !== 'connected'}
+            startContent={<WifiOff size={14} />}
+            accessibilityLabel="Simulate SSE connection loss"
+          >
+            Simulate stream loss
+          </Button>
+          <Text size="xs" muted>
+            Simulated stream status: {connectionStatus}
+          </Text>
 
           <Text size="xs" muted>
             Pump start and stop live in Pump Control. Simulation changes obey

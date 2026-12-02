@@ -21,6 +21,7 @@ const STATUS_ICONS = {
  */
 export function SystemOverviewCard() {
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
+  const deviceOnline = useDeviceStore((state) => state.deviceOnline);
   const pumpState = useDeviceStore((state) => state.pumpState);
   const pumpRunning = useDeviceStore((state) => state.pumpRunning);
   const safetyLockout = useDeviceStore((state) => state.safetyLockout);
@@ -35,6 +36,7 @@ export function SystemOverviewCard() {
 
   const status = getSystemStatus({
     connectionStatus,
+    deviceOnline,
     pumpState,
     pumpRunning,
     safetyLockout,

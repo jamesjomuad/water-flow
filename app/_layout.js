@@ -71,7 +71,7 @@ export default function RootLayout() {
   // One subscription for the whole session; screens read Zustand selectors
   // instead of subscribing to the services themselves.
   useEffect(() => {
-    startStoreBridge();
+    return startStoreBridge();
   }, []);
 
   return (

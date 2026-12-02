@@ -1,31 +1,24 @@
+import { AppState } from 'react-native';
 import { activityService } from './activity/activityService';
 import { configurationService } from './config/configurationService';
-import { mockDeviceService } from './device/mockDeviceService';
+import { deviceEventService } from './device/deviceEventService';
+import { deviceEventTransport } from './device/deviceTransport';
 import { useActivityStore } from '../stores/activityStore';
 import { useConfigStore } from '../stores/configStore';
-import { useDeviceStore } from '../stores/deviceStore';
-import { useTankStore } from '../stores/tankStore';
 
 /**
- * The one place the simulation engine and the activity log push into the
- * Zustand stores.
+ * Starts the transport and mirrors activity/configuration services into their
+ * stores. Device events are dispatched by `deviceEventService`.
  *
- * Stores never subscribe to services themselves, and the services know nothing
- * about Zustand, so neither side can import the other in a cycle. Call this
- * once from the root layout; the simulation then keeps running for the whole
- * app session, exactly as it did while the dashboard owned the subscription.
+ * The bridge is started by the root layout and stopped on unmount or when the
+ * app leaves the foreground.
  */
 
-let started = false;
+let stopBridge = null;
 
 export function startStoreBridge() {
-  if (started) return;
-  started = true;
+  if (stopBridge) return stopBridge;
 
-  const syncDevice = (snapshot) => {
-    useDeviceStore.getState().syncSnapshot(snapshot);
-    useTankStore.getState().syncSnapshot(snapshot);
-  };
   const syncActivity = (snapshot) => {
     useActivityStore.getState().syncSnapshot(snapshot);
   };
@@ -33,12 +26,28 @@ export function startStoreBridge() {
     useConfigStore.getState().syncSnapshot(snapshot);
   };
 
-  syncDevice(mockDeviceService.getSnapshot());
   syncActivity(activityService.getSnapshot());
   syncConfig(configurationService.getSnapshot());
 
-  mockDeviceService.subscribe(syncDevice);
-  activityService.subscribe(syncActivity);
-  configurationService.subscribe(syncConfig);
+  const unsubscribeActivity = activityService.subscribe(syncActivity);
+  const unsubscribeConfig = configurationService.subscribe(syncConfig);
   useConfigStore.getState().hydrate();
+
+  deviceEventService.start(deviceEventTransport);
+  const appStateSubscription = AppState.addEventListener('change', (nextState) => {
+    if (nextState === 'active') {
+      deviceEventService.start(deviceEventTransport);
+    } else {
+      deviceEventService.stop();
+    }
+  });
+
+  stopBridge = () => {
+    appStateSubscription.remove();
+    unsubscribeActivity();
+    unsubscribeConfig();
+    deviceEventService.stop();
+    stopBridge = null;
+  };
+  return stopBridge;
 }
