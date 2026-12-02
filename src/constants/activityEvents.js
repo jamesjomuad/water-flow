@@ -1,5 +1,3 @@
-import { DEVICE_CONFIG } from './deviceConfig';
-
 /**
  * Activity log vocabulary.
  *
@@ -100,6 +98,16 @@ export const ACTIVITY_EVENT_TYPES = {
   // System
   simulation_started: { category: 'system', severity: 'info', title: 'Simulation started' },
   simulation_reset: { category: 'system', severity: 'info', title: 'Simulation reset' },
+  configuration_updated: {
+    category: 'system',
+    severity: 'info',
+    title: 'Configuration updated',
+  },
+  configuration_reset: {
+    category: 'system',
+    severity: 'info',
+    title: 'Configuration reset',
+  },
   device_connected: { category: 'system', severity: 'success', title: 'Device connected' },
   device_disconnected: { category: 'system', severity: 'warning', title: 'Device disconnected' },
 
@@ -140,8 +148,3 @@ export const PUMP_STOP_EVENT_TYPES = [
   'pump_manually_stopped',
   'pump_automatically_stopped',
 ];
-
-export const TANK_LEVELS = {
-  elevatedStopPercent: DEVICE_CONFIG.elevatedTank.autoStopPercent,
-  groundLowPercent: DEVICE_CONFIG.simulation.lowWaterThresholdPercent,
-};

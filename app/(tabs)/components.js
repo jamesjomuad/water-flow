@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LayoutGrid } from 'lucide-react-native';
 import {
   Accordion,
   Alert,
@@ -20,6 +21,7 @@ import {
   Text,
   useToast,
 } from 'panelui-native';
+import { ScreenHeader } from '../../src/components/common/ScreenHeader';
 
 /** A labelled block, so each group reads as one thing rather than a run of rows. */
 function Section({ title, hint, children }) {
@@ -59,15 +61,12 @@ export default function ComponentsScreen() {
         gap: 28,
       }}
     >
-      <View className="gap-1">
-        <Text size="3xl" weight="bold">
-          Components
-        </Text>
-        <Text muted>
-          A dozen of the eighty. None of them names a colour — change the theme
-          in Settings and watch every one of them follow.
-        </Text>
-      </View>
+      <ScreenHeader
+        icon={LayoutGrid}
+        title="Components"
+        badgeLabel="PanelUI"
+        description="A dozen of the eighty. None of them names a colour — change the theme in Settings and watch every one of them follow."
+      />
 
       <Section title="Buttons" hint="Variants, sizes, and a loading state.">
         <View className="gap-2">

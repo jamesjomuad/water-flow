@@ -6,6 +6,7 @@ import { formatTime } from '../../utils/dateTime';
 import { getSystemStatus, isDeviceOnline } from '../../utils/systemStatus';
 import { useDeviceStore } from '../../stores/deviceStore';
 import { useTankStore } from '../../stores/tankStore';
+import { useConfigStore } from '../../stores/configStore';
 
 const STATUS_ICONS = {
   normal: ShieldCheck,
@@ -23,6 +24,7 @@ export function SystemOverviewCard() {
   const groundLevel = useTankStore((state) => state.groundLevel);
   const elevatedLevel = useTankStore((state) => state.elevatedLevel);
   const lastSensorUpdateAt = useTankStore((state) => state.lastSensorUpdateAt);
+  const config = useConfigStore((state) => state.config);
 
   const successColor = useCSSVariable('--color-success');
   const infoColor = useCSSVariable('--color-info');
@@ -36,6 +38,8 @@ export function SystemOverviewCard() {
     safetyLockout,
     groundLevel,
     elevatedLevel,
+    elevatedStopPercent: config.elevatedTank.targetStopPercent,
+    groundLowPercent: config.groundTank.lowWaterCutoffPercent,
   });
 
   const StatusIcon = STATUS_ICONS[status.key] || ShieldCheck;

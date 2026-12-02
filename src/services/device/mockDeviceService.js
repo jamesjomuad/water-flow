@@ -1,10 +1,8 @@
 import { ACTIVITY_LOG_CONFIG } from '../../constants/activityEvents';
 import { DEVICE_CONFIG, PUMP_STATES } from '../../constants/deviceConfig';
+import { configurationsEqual } from '../../utils/configuration';
 import { activityService } from '../activity/activityService';
-
-const config = DEVICE_CONFIG.simulation;
-const elevatedStop = DEVICE_CONFIG.elevatedTank.autoStopPercent;
-const lowWaterThreshold = config.lowWaterThresholdPercent;
+import { configurationService } from '../config/configurationService';
 
 let state = createInitialState();
 let listeners = new Set();
@@ -19,18 +17,26 @@ let cachedSnapshot = null;
 let intervalId = null;
 let tickStartedAt = null;
 
+function getThresholds() {
+  const config = configurationService.getConfig();
+  return {
+    elevatedStop: config.elevatedTank.targetStopPercent,
+    lowWater: config.groundTank.lowWaterCutoffPercent,
+  };
+}
+
 function clampPercent(value) {
   if (!Number.isFinite(value)) return 0;
   return Math.min(100, Math.max(0, Math.round(value)));
 }
 
-function getGroundFloatSwitch(level) {
-  if (level <= lowWaterThreshold) return 'low';
+function getGroundFloatSwitch(level, lowWater) {
+  if (level <= lowWater) return 'low';
   if (level >= 95) return 'high';
   return 'mid';
 }
 
-function getElevatedFloatSwitch(level) {
+function getElevatedFloatSwitch(level, elevatedStop) {
   if (level >= elevatedStop) return 'stop';
   if (level >= 95) return 'high';
   if (level <= 10) return 'low';
@@ -41,43 +47,48 @@ function getSafetyLockout(nextState) {
   return Boolean(nextState.safetyLockout);
 }
 
-function derivePumpState(nextState) {
+function derivePumpState(nextState, thresholds) {
   if (getSafetyLockout(nextState)) return PUMP_STATES.SAFETY_LOCKOUT;
   if (nextState.pumpRunning) return PUMP_STATES.RUNNING;
-  if (nextState.elevatedLevel >= elevatedStop) return PUMP_STATES.TANK_FULL;
-  if (nextState.groundLevel <= lowWaterThreshold) return PUMP_STATES.LOW_WATER_PROTECTION;
+  if (nextState.elevatedLevel >= thresholds.elevatedStop) {
+    return PUMP_STATES.TANK_FULL;
+  }
+  if (nextState.groundLevel <= thresholds.lowWater) {
+    return PUMP_STATES.LOW_WATER_PROTECTION;
+  }
   return PUMP_STATES.STOPPED;
 }
 
-function withDerived(nextState) {
+function withDerived(nextState, thresholds = getThresholds()) {
   const groundLevel = clampPercent(nextState.groundLevel);
   const elevatedLevel = clampPercent(nextState.elevatedLevel);
   const pumpRunning =
     Boolean(nextState.pumpRunning) &&
     !nextState.safetyLockout &&
-    elevatedLevel < elevatedStop &&
-    groundLevel > lowWaterThreshold;
+    elevatedLevel < thresholds.elevatedStop &&
+    groundLevel > thresholds.lowWater;
 
   const derived = {
     ...nextState,
     groundLevel,
     elevatedLevel,
     pumpRunning,
-    groundFloat: getGroundFloatSwitch(groundLevel),
-    elevatedFloat: getElevatedFloatSwitch(elevatedLevel),
+    groundFloat: getGroundFloatSwitch(groundLevel, thresholds.lowWater),
+    elevatedFloat: getElevatedFloatSwitch(elevatedLevel, thresholds.elevatedStop),
   };
 
   return {
     ...derived,
-    pumpState: derivePumpState(derived),
+    pumpState: derivePumpState(derived, thresholds),
   };
 }
 
 function createInitialState() {
+  const simulation = DEVICE_CONFIG.simulation;
   return withDerived({
-    groundLevel: config.initialGroundLevel,
-    elevatedLevel: config.initialElevatedLevel,
-    pumpRunning: config.initialPumpRunning,
+    groundLevel: simulation.initialGroundLevel,
+    elevatedLevel: simulation.initialElevatedLevel,
+    pumpRunning: simulation.initialPumpRunning,
     connectionStatus: 'simulation',
     safetyLockout: false,
     runtimeSeconds: 0,
@@ -108,12 +119,12 @@ function logActivity(type, { title, description, reason = null, metadata } = {})
   });
 }
 
-function describeStop(reason) {
+function describeStop(reason, thresholds = getThresholds()) {
   if (reason === 'target_reached') {
-    return `Elevated tank reached ${elevatedStop}% capacity.`;
+    return `Elevated tank reached ${thresholds.elevatedStop}% capacity.`;
   }
   if (reason === 'low_water_protection') {
-    return `Ground tank reached the ${lowWaterThreshold}% low-water threshold.`;
+    return `Ground tank reached the ${thresholds.lowWater}% low-water threshold.`;
   }
   if (reason === 'safety_lockout') {
     return 'Safety lockout stopped the transfer.';
@@ -124,12 +135,18 @@ function describeStop(reason) {
   return 'Water transfer stopped.';
 }
 
-function getStopReason(prev, next) {
+function getStopReason(prev, next, thresholds = getThresholds()) {
   if (next.safetyLockout && !prev.safetyLockout) return 'safety_lockout';
-  if (prev.elevatedLevel < elevatedStop && next.elevatedLevel >= elevatedStop) {
+  if (
+    prev.elevatedLevel < thresholds.elevatedStop &&
+    next.elevatedLevel >= thresholds.elevatedStop
+  ) {
     return 'target_reached';
   }
-  if (prev.groundLevel > lowWaterThreshold && next.groundLevel <= lowWaterThreshold) {
+  if (
+    prev.groundLevel > thresholds.lowWater &&
+    next.groundLevel <= thresholds.lowWater
+  ) {
     return 'low_water_protection';
   }
   return 'manual_stop';
@@ -141,17 +158,25 @@ function getStopReason(prev, next) {
  * the threshold checks compare the previous state with the next one.
  */
 function logTransitions(prev, next) {
-  if (prev.elevatedLevel < elevatedStop && next.elevatedLevel >= elevatedStop) {
+  const thresholds = getThresholds();
+
+  if (
+    prev.elevatedLevel < thresholds.elevatedStop &&
+    next.elevatedLevel >= thresholds.elevatedStop
+  ) {
     logActivity('elevated_tank_target_reached', {
-      description: `Elevated tank reached ${elevatedStop}% capacity.`,
+      description: `Elevated tank reached ${thresholds.elevatedStop}% capacity.`,
       reason: 'target_reached',
     });
   }
 
-  if (prev.groundLevel > lowWaterThreshold && next.groundLevel <= lowWaterThreshold) {
+  if (
+    prev.groundLevel > thresholds.lowWater &&
+    next.groundLevel <= thresholds.lowWater
+  ) {
     logActivity('ground_tank_low', {
-      title: `Ground tank at ${lowWaterThreshold}%`,
-      description: `Ground tank reached the configured ${lowWaterThreshold}% low-water threshold.`,
+      title: `Ground tank at ${thresholds.lowWater}%`,
+      description: `Ground tank reached the configured ${thresholds.lowWater}% low-water threshold.`,
       reason: 'low_water_threshold',
     });
     logActivity('low_water_protection_activated', {
@@ -194,9 +219,9 @@ function logTransitions(prev, next) {
   }
 
   if (prev.pumpRunning && !next.pumpRunning) {
-    const reason = getStopReason(prev, next);
+    const reason = getStopReason(prev, next, thresholds);
     logActivity(reason === 'manual_stop' ? 'pump_manually_stopped' : 'pump_stopped', {
-      description: describeStop(reason),
+      description: describeStop(reason, thresholds),
       reason,
     });
   }
@@ -216,7 +241,7 @@ function stopInterval() {
 
 function ensureInterval() {
   if (intervalId || !state.pumpRunning) return;
-  intervalId = setInterval(tick, config.tickMs);
+  intervalId = setInterval(tick, DEVICE_CONFIG.simulation.tickMs);
 }
 
 function setState(patch) {
@@ -243,26 +268,35 @@ function tick() {
     return;
   }
 
+  const simulation = DEVICE_CONFIG.simulation;
+  const thresholds = getThresholds();
   const prev = state;
-  const nextGround = state.groundLevel - config.transferPercentPerTick;
-  const nextElevated = state.elevatedLevel + config.transferPercentPerTick;
-  const nextRuntime = state.runtimeSeconds + Math.round(config.tickMs / 1000);
+  const nextGround = state.groundLevel - simulation.transferPercentPerTick;
+  const nextElevated = state.elevatedLevel + simulation.transferPercentPerTick;
+  const nextRuntime =
+    state.runtimeSeconds + Math.round(simulation.tickMs / 1000);
 
   let nextRunning = true;
   let safetyLockout = state.safetyLockout;
 
-  if (nextElevated >= elevatedStop || nextGround <= lowWaterThreshold) {
+  if (
+    nextElevated >= thresholds.elevatedStop ||
+    nextGround <= thresholds.lowWater
+  ) {
     nextRunning = false;
   }
 
-  state = withDerived({
-    ...state,
-    groundLevel: nextGround,
-    elevatedLevel: nextElevated,
-    runtimeSeconds: nextRuntime,
-    pumpRunning: nextRunning,
-    safetyLockout,
-  });
+  state = withDerived(
+    {
+      ...state,
+      groundLevel: nextGround,
+      elevatedLevel: nextElevated,
+      runtimeSeconds: nextRuntime,
+      pumpRunning: nextRunning,
+      safetyLockout,
+    },
+    thresholds
+  );
 
   if (!state.pumpRunning) {
     tickStartedAt = null;
@@ -273,12 +307,75 @@ function tick() {
 }
 
 function canStart(nextState = state) {
+  const thresholds = getThresholds();
   return (
     !nextState.safetyLockout &&
-    nextState.elevatedLevel < elevatedStop &&
-    nextState.groundLevel > lowWaterThreshold &&
+    nextState.elevatedLevel < thresholds.elevatedStop &&
+    nextState.groundLevel > thresholds.lowWater &&
     nextState.connectionStatus === 'simulation'
   );
+}
+
+/**
+ * Applies a saved configuration to the running simulation. A stricter
+ * threshold can stop an active transfer, and crossing a changed threshold is
+ * recorded once. Configuration never starts the pump.
+ */
+function applyConfigurationChange(previousConfig) {
+  const prev = state;
+  const thresholds = getThresholds();
+  state = withDerived({ ...state }, thresholds);
+
+  if (prev.pumpRunning && !state.pumpRunning) {
+    const reason = state.safetyLockout
+      ? 'safety_lockout'
+      : state.elevatedLevel >= thresholds.elevatedStop
+        ? 'target_reached'
+        : state.groundLevel <= thresholds.lowWater
+          ? 'low_water_protection'
+          : 'manual_stop';
+    logActivity(reason === 'manual_stop' ? 'pump_manually_stopped' : 'pump_stopped', {
+      description: describeStop(reason, thresholds),
+      reason,
+    });
+  }
+
+  const previousStop = previousConfig?.elevatedTank?.targetStopPercent;
+  if (
+    previousStop !== thresholds.elevatedStop &&
+    state.elevatedLevel < previousStop &&
+    state.elevatedLevel >= thresholds.elevatedStop
+  ) {
+    logActivity('elevated_tank_target_reached', {
+      description: `Elevated tank reached the configured ${thresholds.elevatedStop}% stop level.`,
+      reason: 'target_reached',
+    });
+  }
+
+  const previousCutoff = previousConfig?.groundTank?.lowWaterCutoffPercent;
+  if (
+    previousCutoff !== thresholds.lowWater &&
+    state.groundLevel > previousCutoff &&
+    state.groundLevel <= thresholds.lowWater
+  ) {
+    logActivity('ground_tank_low', {
+      title: `Ground tank at ${thresholds.lowWater}%`,
+      description: `Ground tank reached the configured ${thresholds.lowWater}% low-water threshold.`,
+      reason: 'low_water_threshold',
+    });
+    logActivity('low_water_protection_activated', {
+      description: 'Low-water protection is active after the cutoff setting changed.',
+      reason: 'low_water_threshold',
+    });
+  }
+
+  if (!state.pumpRunning) {
+    tickStartedAt = null;
+    stopInterval();
+  } else {
+    ensureInterval();
+  }
+  emit();
 }
 
 export const mockDeviceService = {
@@ -352,6 +449,14 @@ if (!globalThis.__waterflowSimulationStarted) {
     reason: 'app_start',
   });
 }
+
+let lastConfiguration = configurationService.getConfig();
+configurationService.subscribe((snapshot) => {
+  if (configurationsEqual(snapshot.config, lastConfiguration)) return;
+  const previous = lastConfiguration;
+  lastConfiguration = snapshot.config;
+  applyConfigurationChange(previous);
+});
 
 export function getCanStartPump(currentState = state) {
   return canStart(currentState);

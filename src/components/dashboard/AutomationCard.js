@@ -3,9 +3,10 @@
  * Nothing imports it while pump control is manual only.
  */
 import { View } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { Badge, Card, Item, Separator, Switch, Text } from 'panelui-native';
 import { CalendarClock, Clock } from 'lucide-react-native';
-import { DEVICE_CONFIG } from '../../constants/deviceConfig';
+import { useConfigStore } from '../../stores/configStore';
 
 export function AutomationCard({
   automationEnabled,
@@ -14,7 +15,11 @@ export function AutomationCard({
   onAutomationChange,
   onModeChange,
 }) {
-  const target = DEVICE_CONFIG.elevatedTank.autoStopPercent;
+  const target = useConfigStore(
+    (state) => state.config.elevatedTank.targetStopPercent
+  );
+  const infoColor = useCSSVariable('--color-info');
+  const mutedColor = useCSSVariable('--color-muted-foreground');
   const auto = mode === 'automatic';
 
   return (
@@ -22,7 +27,7 @@ export function AutomationCard({
       <Card.Header className="pb-2">
         <View className="flex-row items-center gap-2">
           <View className="rounded-xl bg-info-subtle p-2">
-            <CalendarClock size={18} color="#0ea5e9" />
+            <CalendarClock size={18} color={infoColor} />
           </View>
           <View className="flex-1">
             <Card.Title>Automation</Card.Title>
@@ -65,7 +70,7 @@ export function AutomationCard({
         <View className="gap-3 p-4">
           <View className="flex-row items-center justify-between">
             <View className="flex-row items-center gap-2">
-              <Clock size={14} color="#64748b" />
+              <Clock size={14} color={mutedColor} />
               <Text size="sm" muted>
                 Next scheduled operation
               </Text>

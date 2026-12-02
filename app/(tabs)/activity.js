@@ -1,5 +1,7 @@
 import { View } from 'react-native';
-import { Alert, Badge, Text } from 'panelui-native';
+import { Alert } from 'panelui-native';
+import { History } from 'lucide-react-native';
+import { ScreenHeader } from '../../src/components/common/ScreenHeader';
 import { ActivityTimeline } from '../../src/components/activity/ActivityTimeline';
 import { ActivitySummary } from '../../src/components/activity/ActivitySummary';
 import { ActivityFilters } from '../../src/components/activity/ActivityFilters';
@@ -11,17 +13,11 @@ export default function ActivityScreen() {
 
   const header = (
     <View className="gap-3">
-      <View className="flex-row items-center gap-3">
-        <View className="flex-1">
-          <Text size="xs" muted className="uppercase tracking-wider">
-            WaterFlow
-          </Text>
-          <Text size="3xl" weight="bold">
-            Activity
-          </Text>
-        </View>
-        <Badge variant="info">Simulation</Badge>
-      </View>
+      <ScreenHeader
+        icon={History}
+        title="Activity"
+        badgeLabel="Simulation"
+      />
 
       <Alert variant="info">
         <Alert.Indicator />

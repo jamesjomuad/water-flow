@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { useCSSVariable } from 'uniwind';
 import { Badge, Card, Text } from 'panelui-native';
 import { Droplets } from 'lucide-react-native';
-import { DEVICE_CONFIG } from '../../constants/deviceConfig';
+import { useConfigStore } from '../../stores/configStore';
 import { useTankStore } from '../../stores/tankStore';
 import { TankVisualization } from './TankVisualization';
 
@@ -25,7 +25,13 @@ function floatVariant(state) {
   return 'secondary';
 }
 
-function getTankStatus(level, elevated, stopPercent, lowPercent) {
+function getTankStatus({
+  level,
+  elevated,
+  stopPercent,
+  lowPercent,
+  warningPercent,
+}) {
   if (elevated && level >= stopPercent) {
     return {
       label: 'Stop level',
@@ -34,19 +40,27 @@ function getTankStatus(level, elevated, stopPercent, lowPercent) {
     };
   }
 
-  if (elevated && level >= stopPercent - 10) {
+  if (elevated && level >= warningPercent) {
     return {
-      label: 'Near full',
+      label: 'High water',
       variant: 'warning',
-      helper: `Auto-stop at ${stopPercent}%.`,
+      helper: `High-water warning at ${warningPercent}%; stop at ${stopPercent}%.`,
     };
   }
 
   if (!elevated && level <= lowPercent) {
     return {
       label: 'Low water',
+      variant: 'destructive',
+      helper: `Pump is blocked at or below ${lowPercent}%.`,
+    };
+  }
+
+  if (!elevated && level <= warningPercent) {
+    return {
+      label: 'Low warning',
       variant: 'warning',
-      helper: `Low-water protection at ${lowPercent}%.`,
+      helper: `Low-water warning at ${warningPercent}%; cutoff at ${lowPercent}%.`,
     };
   }
 
@@ -54,30 +68,37 @@ function getTankStatus(level, elevated, stopPercent, lowPercent) {
     label: 'Normal',
     variant: 'success',
     helper: elevated
-      ? `Auto-stop at ${stopPercent}%.`
-      : `Low-water protection at ${lowPercent}%.`,
+      ? `Warning at ${warningPercent}%; auto-stop at ${stopPercent}%.`
+      : `Warning at ${warningPercent}%; cutoff at ${lowPercent}%.`,
   };
 }
 
 export function TankCard({ variant }) {
   const elevated = variant === 'elevated';
-  const level = useTankStore((state) => (elevated ? state.elevatedLevel : state.groundLevel));
+  const level = useTankStore((state) =>
+    elevated ? state.elevatedLevel : state.groundLevel
+  );
   const floatState = useTankStore((state) =>
     elevated ? state.elevatedFloat : state.groundFloat
   );
+  const config = useConfigStore((state) => state.config);
   const infoColor = useCSSVariable('--color-info');
 
-  const tank = elevated ? DEVICE_CONFIG.elevatedTank : DEVICE_CONFIG.groundTank;
-  const stopPercent = DEVICE_CONFIG.elevatedTank.autoStopPercent;
-  const lowPercent = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
+  const tank = elevated ? config.elevatedTank : config.groundTank;
+  const stopPercent = config.elevatedTank.targetStopPercent;
+  const lowPercent = config.groundTank.lowWaterCutoffPercent;
+  const warningPercent = elevated
+    ? config.elevatedTank.highWaterWarningPercent
+    : config.groundTank.lowWaterWarningPercent;
   const capacity = tank.capacityLiters;
   const liters = formatLiters(level, capacity);
-  const status = getTankStatus(
+  const status = getTankStatus({
     level,
     elevated,
     stopPercent,
-    lowPercent
-  );
+    lowPercent,
+    warningPercent,
+  });
 
   return (
     <Card>
@@ -87,8 +108,10 @@ export function TankCard({ variant }) {
             <Droplets size={18} color={infoColor} />
           </View>
           <View className="flex-1 gap-0.5">
-            <Card.Title>{tank.label}</Card.Title>
-            <Card.Description>{capacity.toLocaleString()} L capacity</Card.Description>
+            <Card.Title>{tank.name}</Card.Title>
+            <Card.Description>
+              {capacity.toLocaleString()} L capacity
+            </Card.Description>
           </View>
           <Badge size="sm" variant={status.variant}>
             {status.label}
@@ -101,7 +124,7 @@ export function TankCard({ variant }) {
           <View className="w-[104px]">
             <TankVisualization
               level={level}
-              label={tank.label}
+              label={tank.name}
               thresholdPercent={elevated ? stopPercent : undefined}
               lowWaterThresholdPercent={elevated ? undefined : lowPercent}
               variant={variant}
@@ -129,11 +152,18 @@ export function TankCard({ variant }) {
               <Badge size="sm" variant="outline">
                 Float: {floatLabel(floatState)}
               </Badge>
-              {elevated ? (
-                <Badge size="sm" variant={level >= stopPercent ? 'destructive' : 'secondary'}>
-                  {stopPercent}% stop
-                </Badge>
-              ) : null}
+              <Badge
+                size="sm"
+                variant={
+                  !elevated && level <= lowPercent
+                    ? 'destructive'
+                    : elevated && level >= stopPercent
+                      ? 'destructive'
+                      : 'secondary'
+                }
+              >
+                {elevated ? `${stopPercent}% stop` : `${lowPercent}% cutoff`}
+              </Badge>
             </View>
 
             <Text size="xs" muted>

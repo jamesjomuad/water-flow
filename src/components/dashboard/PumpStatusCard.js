@@ -4,10 +4,10 @@ import { useCSSVariable } from 'uniwind';
 import { Alert, Badge, Button, Card, Separator, Text, toast } from 'panelui-native';
 import { Play, Power, Square } from 'lucide-react-native';
 import {
-  DEVICE_CONFIG,
   PUMP_STATE_LABELS,
   PUMP_STATES,
 } from '../../constants/deviceConfig';
+import { useConfigStore } from '../../stores/configStore';
 import { useDeviceStore } from '../../stores/deviceStore';
 
 function formatRuntime(totalSeconds) {
@@ -37,6 +37,11 @@ export function PumpStatusCard() {
   const canStart = useDeviceStore((state) => state.canStart);
   const startPump = useDeviceStore((state) => state.startPump);
   const stopPump = useDeviceStore((state) => state.stopPump);
+  const config = useConfigStore((state) => state.config);
+
+  const stopPercent = config.elevatedTank.targetStopPercent;
+  const cutoffPercent = config.groundTank.lowWaterCutoffPercent;
+  const pump = config.pump;
 
   const primaryColor = useCSSVariable('--color-primary');
   const primaryForegroundColor = useCSSVariable('--color-primary-foreground');
@@ -52,9 +57,9 @@ export function PumpStatusCard() {
 
   let startDisabledReason = 'Start conditions not met';
   if (pumpState === PUMP_STATES.TANK_FULL) {
-    startDisabledReason = 'Elevated tank is at the 90% stop level';
+    startDisabledReason = `Elevated tank is at the ${stopPercent}% stop level`;
   } else if (pumpState === PUMP_STATES.LOW_WATER_PROTECTION) {
-    startDisabledReason = 'Ground tank low-water protection is active';
+    startDisabledReason = `Ground tank is at or below the ${cutoffPercent}% cutoff`;
   } else if (pumpState === PUMP_STATES.SAFETY_LOCKOUT) {
     startDisabledReason = 'Safety lockout is active';
   }
@@ -71,13 +76,13 @@ export function PumpStatusCard() {
     safetyAlert = {
       variant: 'warning',
       title: 'Elevated tank at the stop level',
-      description: 'The pump cannot start until the elevated tank drops below 90%.',
+      description: `The pump cannot start until the elevated tank drops below ${stopPercent}%.`,
     };
   } else if (pumpState === PUMP_STATES.LOW_WATER_PROTECTION) {
     safetyAlert = {
       variant: 'warning',
       title: 'Low-water protection active',
-      description: 'The pump cannot start until the ground tank is above 20%.',
+      description: `The pump cannot start until the ground tank is above ${cutoffPercent}%.`,
     };
   }
 
@@ -131,7 +136,7 @@ export function PumpStatusCard() {
             <Power size={18} color={primaryColor} />
           </View>
           <View className="flex-1 gap-0.5">
-            <Card.Title>Pump Control</Card.Title>
+            <Card.Title>{pump.name}</Card.Title>
             <Card.Description>Simulated transfer pump</Card.Description>
           </View>
           <Badge size="sm" variant={stateVariant(pumpState)}>
@@ -146,8 +151,7 @@ export function PumpStatusCard() {
             {pumpRunning ? 'Running' : 'Stopped'}
           </Badge>
           <Text size="xs" muted>
-            {DEVICE_CONFIG.pump.voltage} · {DEVICE_CONFIG.pump.powerWatts}W ·{' '}
-            {DEVICE_CONFIG.pump.currentAmps}A
+            {pump.voltageVolts} V DC · {pump.powerWatts} W · {pump.currentAmps} A
           </Text>
         </View>
 

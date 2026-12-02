@@ -1,7 +1,10 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Item, PANEL_THEMES, Switch, Text, useThemeMode } from 'panelui-native';
+import { Settings2 } from 'lucide-react-native';
+import { ScreenHeader } from '../../src/components/common/ScreenHeader';
 import { SystemHealthCard } from '../../src/components/dashboard/SystemHealthCard';
+import { WaterSystemSettings } from '../../src/components/settings/WaterSystemSettings';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
@@ -17,12 +20,14 @@ export default function SettingsScreen() {
         gap: 24,
       }}
     >
-      <View className="gap-1">
-        <Text size="3xl" weight="bold">
-          Settings
-        </Text>
-        <Text muted>Each family sets its own palette and its own corners.</Text>
-      </View>
+      <ScreenHeader
+        icon={Settings2}
+        title="Settings"
+        badgeLabel="Local"
+        description="Configure the simulated water system, theme, and device status."
+      />
+
+      <WaterSystemSettings />
 
       <View className="gap-3">
         <Text size="sm" weight="medium" muted className="uppercase tracking-wider">

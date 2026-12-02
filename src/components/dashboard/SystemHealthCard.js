@@ -1,9 +1,11 @@
 import { View } from 'react-native';
+import { useCSSVariable } from 'uniwind';
 import { Badge, Card, Item, Separator, Text } from 'panelui-native';
 import { Activity, ShieldCheck, Wifi, WifiOff } from 'lucide-react-native';
-import { DEVICE_CONFIG, PUMP_STATES } from '../../constants/deviceConfig';
+import { PUMP_STATES } from '../../constants/deviceConfig';
 import { useDeviceStore } from '../../stores/deviceStore';
 import { useTankStore } from '../../stores/tankStore';
+import { useConfigStore } from '../../stores/configStore';
 
 function statusBadge(ok, okLabel = 'OK', badLabel = 'Issue', badVariant = 'warning') {
   return <Badge variant={ok ? 'success' : badVariant}>{ok ? okLabel : badLabel}</Badge>;
@@ -24,9 +26,12 @@ export function SystemHealthCard() {
   const elevatedFloat = useTankStore((state) => state.elevatedFloat);
   const pumpState = useDeviceStore((state) => state.pumpState);
   const connectionStatus = useDeviceStore((state) => state.connectionStatus);
+  const config = useConfigStore((state) => state.config);
+  const successColor = useCSSVariable('--color-success');
+  const mutedColor = useCSSVariable('--color-muted-foreground');
 
-  const lowWaterThreshold = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
-  const autoStopPercent = DEVICE_CONFIG.elevatedTank.autoStopPercent;
+  const lowWaterThreshold = config.groundTank.lowWaterCutoffPercent;
+  const autoStopPercent = config.elevatedTank.targetStopPercent;
 
   const groundOk = groundLevel > lowWaterThreshold;
   const elevatedOk = elevatedLevel < autoStopPercent;
@@ -39,7 +44,7 @@ export function SystemHealthCard() {
       <Card.Header className="pb-2">
         <View className="flex-row items-center gap-2">
           <View className="rounded-xl bg-success-subtle p-2">
-            <Activity size={18} color="#22c55e" />
+            <Activity size={18} color={successColor} />
           </View>
           <View className="flex-1">
             <Card.Title>System Health</Card.Title>
@@ -101,7 +106,7 @@ export function SystemHealthCard() {
         <Separator />
         <Item>
           <Item.Media variant="icon">
-            {simulation ? <WifiOff size={16} color="#64748b" /> : <Wifi size={16} color="#22c55e" />}
+            {simulation ? <WifiOff size={16} color={mutedColor} /> : <Wifi size={16} color={successColor} />}
           </Item.Media>
           <Item.Content>
             <Item.Title>Device connection</Item.Title>
@@ -117,7 +122,7 @@ export function SystemHealthCard() {
         </Item>
         <View className="px-4 pb-4">
           <View className="flex-row items-center gap-2 rounded-xl bg-surface-secondary p-3">
-            <ShieldCheck size={14} color="#22c55e" />
+            <ShieldCheck size={14} color={successColor} />
             <Text size="xs" muted className="flex-1">
               Readings labeled "Simulated" are not from physical sensors.
             </Text>

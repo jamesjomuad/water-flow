@@ -9,13 +9,10 @@ import {
   Text,
 } from 'panelui-native';
 import { FlaskConical, RotateCcw } from 'lucide-react-native';
-import { DEVICE_CONFIG } from '../../constants/deviceConfig';
 import { useSimulationStore } from '../../stores/simulationStore';
 import { useTankStore } from '../../stores/tankStore';
 import { useDeviceStore } from '../../stores/deviceStore';
-
-const LOW_WATER = DEVICE_CONFIG.simulation.lowWaterThresholdPercent;
-const STOP_LEVEL = DEVICE_CONFIG.elevatedTank.autoStopPercent;
+import { useConfigStore } from '../../stores/configStore';
 
 /**
  * Development-only controls. Kept collapsed and visually secondary so the
@@ -31,7 +28,11 @@ export function SimulationControls() {
   const resetSimulation = useSimulationStore((state) => state.resetSimulation);
   const safetyLockout = useDeviceStore((state) => state.safetyLockout);
   const setSafetyLockout = useDeviceStore((state) => state.setSafetyLockout);
+  const config = useConfigStore((state) => state.config);
   const warningColor = useCSSVariable('--color-warning');
+
+  const lowWater = config.groundTank.lowWaterCutoffPercent;
+  const stopLevel = config.elevatedTank.targetStopPercent;
 
   return (
     <Collapsible variant="surface" className="border-warning/30">
@@ -71,10 +72,10 @@ export function SimulationControls() {
               min={0}
               max={100}
               step={1}
-              color={elevatedLevel >= STOP_LEVEL ? 'destructive' : 'info'}
+              color={elevatedLevel >= stopLevel ? 'destructive' : 'info'}
             />
             <Text size="xs" muted>
-              Auto-stop triggers at {STOP_LEVEL}%.
+              Auto-stop triggers at {stopLevel}%.
             </Text>
           </View>
 
@@ -88,10 +89,10 @@ export function SimulationControls() {
               min={0}
               max={100}
               step={1}
-              color={groundLevel <= LOW_WATER ? 'warning' : 'info'}
+              color={groundLevel <= lowWater ? 'warning' : 'info'}
             />
             <Text size="xs" muted>
-              Low-water protection triggers at {LOW_WATER}%.
+              Low-water protection triggers at {lowWater}%.
             </Text>
           </View>
 

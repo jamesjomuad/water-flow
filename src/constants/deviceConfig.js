@@ -1,25 +1,13 @@
+/**
+ * Simulation constants only. Tank capacities, names, thresholds and pump
+ * specifications live in the saved configuration (see `configuration.js`);
+ * keeping them here would create a second source of truth.
+ */
 export const DEVICE_CONFIG = {
-  groundTank: {
-    id: 'ground',
-    label: 'Ground Tank',
-    capacityLiters: 1000,
-  },
-  elevatedTank: {
-    id: 'elevated',
-    label: 'Elevated Tank',
-    capacityLiters: 1000,
-    autoStopPercent: 90,
-  },
-  pump: {
-    voltage: '24V DC',
-    powerWatts: 120,
-    currentAmps: 5,
-  },
   simulation: {
     initialGroundLevel: 75,
     initialElevatedLevel: 45,
     initialPumpRunning: false,
-    lowWaterThresholdPercent: 20,
     tickMs: 1000,
     transferPercentPerTick: 2,
   },

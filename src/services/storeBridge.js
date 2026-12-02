@@ -1,6 +1,8 @@
 import { activityService } from './activity/activityService';
+import { configurationService } from './config/configurationService';
 import { mockDeviceService } from './device/mockDeviceService';
 import { useActivityStore } from '../stores/activityStore';
+import { useConfigStore } from '../stores/configStore';
 import { useDeviceStore } from '../stores/deviceStore';
 import { useTankStore } from '../stores/tankStore';
 
@@ -27,10 +29,16 @@ export function startStoreBridge() {
   const syncActivity = (snapshot) => {
     useActivityStore.getState().syncSnapshot(snapshot);
   };
+  const syncConfig = (snapshot) => {
+    useConfigStore.getState().syncSnapshot(snapshot);
+  };
 
   syncDevice(mockDeviceService.getSnapshot());
   syncActivity(activityService.getSnapshot());
+  syncConfig(configurationService.getSnapshot());
 
   mockDeviceService.subscribe(syncDevice);
   activityService.subscribe(syncActivity);
+  configurationService.subscribe(syncConfig);
+  useConfigStore.getState().hydrate();
 }
