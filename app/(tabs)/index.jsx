@@ -5,7 +5,6 @@ import { ScreenHeader } from '../../src/components/common/ScreenHeader';
 import { TankCard } from '../../src/components/dashboard/TankCard';
 import { PumpStatusCard } from '../../src/components/dashboard/PumpStatusCard';
 import { SystemOverviewCard } from '../../src/components/dashboard/SystemOverviewCard';
-import { RecentActivityCard } from '../../src/components/dashboard/RecentActivityCard';
 import { SimulationControls } from '../../src/components/dashboard/SimulationControls';
 
 export default function DashboardScreen() {
@@ -35,8 +34,6 @@ export default function DashboardScreen() {
       </View>
 
       <PumpStatusCard />
-
-      <RecentActivityCard />
 
       <SimulationControls />
     </ScrollView>

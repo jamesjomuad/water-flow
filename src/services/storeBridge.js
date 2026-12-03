@@ -5,6 +5,7 @@ import { deviceEventService } from './device/deviceEventService';
 import { deviceEventTransport } from './device/deviceTransport';
 import { useActivityStore } from '../stores/activityStore';
 import { useConfigStore } from '../stores/configStore';
+import { useDeviceStore } from '../stores/deviceStore';
 
 /**
  * Starts the transport and mirrors activity/configuration services into their
@@ -29,6 +30,8 @@ export function startStoreBridge() {
   syncActivity(activityService.getSnapshot());
   syncConfig(configurationService.getSnapshot());
 
+  void useDeviceStore.getState().hydrateConfiguredDevice();
+  void useDeviceStore.getState().hydrateOnboardingStatus();
   const unsubscribeActivity = activityService.subscribe(syncActivity);
   const unsubscribeConfig = configurationService.subscribe(syncConfig);
   useConfigStore.getState().hydrate();

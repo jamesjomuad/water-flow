@@ -11,6 +11,7 @@ import { mockSseTransport } from '../services/device/mockSseTransport';
  */
 
 export const useSimulationStore = create(() => ({
+  simulationEnabled: true,
   tickMs: DEVICE_CONFIG.simulation.tickMs,
   transferPercentPerTick: DEVICE_CONFIG.simulation.transferPercentPerTick,
 

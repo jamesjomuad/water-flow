@@ -1,14 +1,19 @@
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Card, Item, PANEL_THEMES, Switch, Text, useThemeMode } from 'panelui-native';
+import { Button, Card, Item, PANEL_THEMES, Switch, Text, useThemeMode } from 'panelui-native';
+import { useRouter } from 'expo-router';
 import { Settings2 } from 'lucide-react-native';
 import { ScreenHeader } from '../../src/components/common/ScreenHeader';
 import { SystemHealthCard } from '../../src/components/dashboard/SystemHealthCard';
 import { WaterSystemSettings } from '../../src/components/settings/WaterSystemSettings';
+import { useDeviceStore } from '../../src/stores/deviceStore';
 
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  const router = useRouter();
   const { family, mode, setFamily, toggleMode } = useThemeMode();
+  const configuredDevice = useDeviceStore((state) => state.configuredDevice);
+  const deviceConnected = useDeviceStore((state) => state.deviceConnected);
 
   return (
     <ScrollView
@@ -24,8 +29,30 @@ export default function SettingsScreen() {
         icon={Settings2}
         title="Settings"
         badgeLabel="Local"
-        description="Configure the simulated water system, theme, and device status."
+        description="Configure the local device, simulated water system, and theme."
       />
+
+      <Card>
+        <Card.Header>
+          <Card.Title>WaterFlow controller</Card.Title>
+          <Card.Description>
+            {configuredDevice
+              ? `${configuredDevice.name} · ${configuredDevice.ip} · ${
+                  deviceConnected ? 'Verified connection' : 'Saved details; disconnected'
+                }`
+              : 'No physical ESP32 is connected. Simulation remains available.'}
+          </Card.Description>
+        </Card.Header>
+        <Card.Footer>
+          <Button
+            variant="outline"
+            fullWidth
+            onPress={() => router.push('/onboarding')}
+          >
+            {configuredDevice ? 'Reconnect or change Wi-Fi' : 'Set up device'}
+          </Button>
+        </Card.Footer>
+      </Card>
 
       <WaterSystemSettings />
 
